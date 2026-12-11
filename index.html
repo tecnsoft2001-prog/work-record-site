@@ -1,0 +1,1812 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1d3a6e">
+<meta name="color-scheme" content="light">
+<!-- 苹果：从主屏图标打开时当独立 APP 跑，顶条透明让蓝色页头盖到状态栏后面 -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="工作记录">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<title>工作记录软件 Work Record</title>
+<style>
+:root{color-scheme:light;--blue:#1d3a6e;--blue2:#2d5cad;--org:#e8842a;--grn:#2e9e5b;--bg:#f2f4f8;--card:#fff;--txt:#1c2333;--mut:#7a8299}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--txt);font-size:16px;overscroll-behavior:none}
+.scr{display:none;min-height:100%;flex-direction:column}
+.scr.on{display:flex}
+/* 老 Safari（iOS 12.2）不认 flex 里的 gap，一律改成 margin（新老系统看着一样） */
+.hdr{background:var(--blue);color:#fff;padding:14px 16px;padding-top:calc(14px + env(safe-area-inset-top));display:flex;align-items:center;position:sticky;top:0;z-index:5}
+.hdr>*+*{margin-left:10px}
+.hdr .ttl{font-size:18px;font-weight:600;flex:1;line-height:1.25}
+.hdr .ttl small{display:block;font-size:14px;font-weight:400;opacity:.8}
+.hdr .bk{font-size:24px;padding:2px 10px 2px 0;border:none;background:none;color:#fff}
+.hdr .sub{font-size:13px;opacity:.92;text-align:right;line-height:1.4}
+.wrap{flex:1;padding:14px;padding-bottom:calc(20px + env(safe-area-inset-bottom));max-width:640px;width:100%;margin:0 auto}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(20,30,60,.08)}
+.btn{display:block;width:100%;border:none;border-radius:12px;padding:15px;font-size:17px;font-weight:600;color:#fff;background:var(--blue2);text-align:center}
+.btn:active{opacity:.85}
+.btn.org{background:var(--org)}.btn.grn{background:var(--grn)}.btn.gry{background:#e3e7ef;color:var(--txt)}
+.btn.sm{padding:11px;font-size:15px;border-radius:10px;width:auto;flex:1}
+.btn[disabled]{opacity:.5}
+.btn small{display:block;font-size:14px;font-weight:500;opacity:.92;margin-top:2px}
+.row{display:flex}
+.row>*+*{margin-left:10px}
+.inp,select.inp{width:100%;border:1.5px solid #d6dbe6;border-radius:12px;padding:13px 14px;font-size:17px;background:#fff;color:var(--txt);-webkit-appearance:none}
+.inp:focus{outline:none;border-color:var(--blue2)}
+.lbl{font-size:15px;color:var(--mut);margin:12px 0 6px;display:block}
+.lbl b{color:var(--txt)}
+h3.sec{font-size:15px;color:var(--mut);font-weight:600;margin:16px 2px 8px}
+.task{display:flex;align-items:center}
+.task>*+*{margin-left:12px}
+.task .th,.tk2 .th{width:64px;height:64px;border-radius:10px;object-fit:cover;background:#dfe4ee;flex-shrink:0}
+.task .inf,.tk2 .inf{flex:1;min-width:0}
+.task .rm,.tk2 .rm{font-size:19px;font-weight:700}
+.task .tm,.tk2 .tm{font-size:14px;color:var(--mut);margin-top:3px;line-height:1.5}
+/* v3.6：进行中的任务卡 = 左边原内容（点了开详情）+ 右边一竖条暂停/开始按钮 */
+.tk2{padding:0;overflow:hidden;display:flex;align-items:stretch}
+.tk2 .tkmain{flex:1;min-width:0;display:flex;align-items:center;padding:14px;background:none;border:none;text-align:left}
+.tk2 .tkmain>*{margin-left:12px}
+.tk2 .tkmain>*:first-child{margin-left:0}
+.pbar{flex:none;width:78px;border:none;border-left:1px solid #e3e7ef;background:#fdf0e0;color:#b96a15;
+      font-size:15px;font-weight:700;line-height:1.35;display:flex;flex-direction:column;
+      align-items:center;justify-content:center;padding:6px 2px;font-family:inherit}
+.pbar .pi{display:block;font-size:20px;line-height:1;margin-bottom:5px}
+.pbar .pz{display:block}
+.pbar .pe{display:block}
+.pbar.on{background:#e7f5ec;color:#217a44}
+.pbar:active{opacity:.75}
+.badge{font-size:13px;padding:3px 10px;border-radius:20px;font-weight:600;white-space:nowrap}
+.b-act{background:#fdeeda;color:#b96a15}.b-done{background:#e2f3e8;color:#217a44}.b-pack{background:#e8ecf5;color:#3b4d79}.b-pause{background:#f3e5f5;color:#7b1fa2}
+.empty{text-align:center;color:var(--mut);padding:26px 10px;font-size:15px;line-height:1.7}
+/* 网格的 gap 老系统认；grid-gap 是它那时候的写法，两个都写 */
+.thumbs{display:grid;grid-template-columns:repeat(3,1fr);grid-gap:8px;gap:8px;margin:10px 0}
+/* 老 Safari（iOS 12.2）不认 aspect-ratio。退路：格子用「高度 0 + 下内边距 75%」撑出 4:3，
+   图片和「＋」绝对定位铺满格子 —— 新老系统都是一样的 4:3，图不变形 */
+.thumbs .cell{position:relative;height:0;padding-bottom:75%;border-radius:10px;background:#dfe4ee;overflow:hidden}
+.thumbs .cell>img{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;object-fit:cover;display:block}
+.thumbs .add{position:relative;height:0;padding-bottom:calc(75% - 4px);border:2px dashed #b9c2d6;border-radius:10px;color:var(--mut);font-size:34px}
+.thumbs .add>span{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;align-items:center;justify-content:center}
+.tabbar{display:flex;background:#fff;border-top:1px solid #e3e7ef;position:sticky;bottom:0;padding-bottom:env(safe-area-inset-bottom)}
+.tabbar button{flex:1;border:none;background:none;padding:9px 0 7px;font-size:13px;color:var(--mut)}
+.tabbar button.on{color:var(--blue2);font-weight:700}
+.tabbar .ico{font-size:21px;display:block;margin-bottom:1px}
+.kv{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #eef1f6;font-size:15px}
+.kv>*+*{margin-left:12px}
+.kv:last-child{border:none}
+.kv .k{color:var(--mut);flex-shrink:0}
+/* pointer-events:none —— 提示条飘在最上面，不许挡住底下的按钮（小屏上量到它盖住过「开始拍照」） */
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:rgba(25,32,50,.92);color:#fff;padding:11px 20px;border-radius:24px;font-size:15px;display:none;z-index:99;max-width:86%;text-align:center;line-height:1.5;pointer-events:none}
+/* 老 Safari（iOS 12.2）不认 inset 简写，四边分开写 */
+#viewer{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(8,10,16,.96);z-index:50;display:none;flex-direction:column}
+#viewer.on{display:flex}
+#viewer .imgbox{flex:1;min-height:0;overflow:auto;display:flex;align-items:center;justify-content:center}
+#viewer img{max-width:100%;max-height:100%;object-fit:contain}
+#viewer .cap{color:#fff;text-align:center;padding:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom));font-size:15px}
+#viewer .x{position:absolute;top:calc(10px + env(safe-area-inset-top));right:14px;color:#fff;font-size:28px;background:rgba(255,255,255,.15);border:none;border-radius:50%;width:44px;height:44px;z-index:2}
+.datehdr{font-size:14px;font-weight:700;color:var(--mut);margin:14px 4px 6px}
+.datehdr>*+*{margin-left:10px}
+/* 会换行的那排小按钮：老系统不认 flex 的 gap，用「每个 4px + 外框往外收 4px」做出同样的 8px 间距 */
+.chips{display:flex;flex-wrap:wrap;justify-content:center;margin:0 -4px 8px}
+.chips>*{margin:4px}
+.big{font-size:44px;text-align:center;margin:8px 0 2px}
+.note{font-size:15px;color:var(--mut);line-height:1.7}
+.cardimg{width:100%;border-radius:12px;border:1px solid #e0e5ef}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid #fff;border-top-color:transparent;border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+#busy{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(15,20,35,.55);z-index:80;display:none;align-items:center;justify-content:center}
+#busy.on{display:flex}
+#busy .bx{background:#fff;border-radius:16px;padding:22px 30px;text-align:center;font-size:16px;max-width:80%}
+#busy .bx .spin{border-color:var(--blue2);border-top-color:transparent;width:26px;height:26px;margin-bottom:10px}
+
+/* ===== 安装引导页（PH03）：没从桌面图标打开时，整屏只给看这一页 =====
+   老 Safari（iOS 12.2）不认 inset 简写、flex 里的 gap，这里一律写全四边 + margin */
+#guide{position:fixed;top:0;right:0;bottom:0;left:0;z-index:95;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;display:none}
+#guide.on{display:block}
+.gwrap{min-height:100%;display:flex;flex-direction:column;padding:calc(18px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
+.gicon{display:block;width:86px;height:86px;border-radius:19px;margin:0 auto 14px;box-shadow:0 2px 8px rgba(20,30,60,.16)}
+.gttl{text-align:center;font-size:27px;font-weight:700;line-height:1.2}
+.gsub{text-align:center;font-size:17px;color:var(--mut);margin-top:4px;margin-bottom:18px}
+.gwarn{background:#fdecec;border-left:5px solid #d6453d;border-radius:10px;padding:13px 15px;margin-bottom:14px;font-size:18px;line-height:1.5;font-weight:700;color:#8e1f19}
+.gwarn em{display:block;font-style:normal;font-size:16px;font-weight:600;margin-top:3px}
+.gstep{background:var(--card);border-radius:14px;padding:14px 15px;margin-bottom:12px;display:flex;align-items:center;box-shadow:0 1px 3px rgba(20,30,60,.08)}
+.gnum{width:44px;height:44px;border-radius:50%;background:var(--org);color:#fff;font-size:22px;font-weight:700;line-height:44px;text-align:center;flex:none;margin-right:12px}
+.gtx{flex:1;min-width:0}
+.gzh{font-size:21px;font-weight:700;line-height:1.35}
+.gen{font-size:17px;color:#6b7388;line-height:1.35;margin-top:4px}
+.gchip{display:inline-block;background:#e6eaf2;border-radius:9px;padding:0 8px;margin:0 2px;font-weight:700;letter-spacing:1px;vertical-align:middle}
+.gsvg{vertical-align:-5px;margin:0 3px}
+.gtip{background:#fdf3d4;border-left:5px solid #e0a90f;border-radius:10px;padding:14px 15px;font-size:18px;line-height:1.5;font-weight:700}
+.gtip em{display:block;font-style:normal;font-size:16px;font-weight:600;margin-top:2px}
+.gnote{font-size:14px;color:var(--mut);line-height:1.5;margin-top:10px}
+.gaddr{font-size:15px;color:var(--txt);background:#e6eaf2;border-radius:9px;padding:9px 11px;margin-top:14px;word-break:break-all;text-align:center}
+#gCopy{margin-top:10px}
+.gpoint{margin-top:auto;padding-top:26px;font-size:19px;font-weight:700;color:var(--org);line-height:1.3}
+.gpoint .garw{font-size:24px;display:block;margin-top:2px}
+.gpoint.rt{text-align:right;padding-right:14px}
+.gpoint.ct{text-align:center}
+</style>
+</head>
+<body>
+
+<!-- ============ 首次设置 / Profile ============ -->
+<div class="scr" id="scrProfile">
+  <div class="hdr"><span class="ttl">个人信息 <small>My Profile</small></span></div>
+  <div class="wrap">
+    <div class="card">
+      <div class="big">📷</div>
+      <p style="text-align:center;font-weight:700;font-size:20px;margin-bottom:2px">工作记录软件</p>
+      <p class="note" style="text-align:center">客房打扫前后拍照报备<br>Room Cleaning Before &amp; After Photo Report</p>
+    </div>
+    <div class="card">
+      <label class="lbl"><b>姓名 Name</b>（必填 required）</label>
+      <input class="inp" id="pfName" placeholder="例如 张三 / e.g. Maria">
+      <label class="lbl"><b>部门 Department</b></label>
+      <select class="inp" id="pfDept">
+        <option value="客房部 Housekeeping">客房部 Housekeeping</option>
+        <option value="前厅部 Front Office">前厅部 Front Office</option>
+        <option value="餐饮部 F&amp;B">餐饮部 F&amp;B</option>
+        <option value="工程部 Engineering">工程部 Engineering</option>
+        <option value="保安部 Security">保安部 Security</option>
+        <option value="公区保洁 Public Area">公区保洁 Public Area</option>
+        <option value="_custom">其他（自己填写）Other…</option>
+      </select>
+      <input class="inp" id="pfDeptCustom" placeholder="输入部门名 Department name" style="display:none;margin-top:8px">
+      <label class="lbl">工号 Staff ID（可不填 optional）</label>
+      <input class="inp" id="pfId" placeholder="例如 KF01">
+      <div style="height:14px"></div>
+      <button class="btn" id="btnSaveProfile">保存并开始使用 <small>Save &amp; Start</small></button>
+      <p class="note" style="margin-top:10px">信息只保存在本手机，用于报备卡署名和打包命名。<br>Saved on this phone only, used on report cards.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 主页 / Home ============ -->
+<div class="scr" id="scrMain">
+  <div class="hdr">
+    <span class="ttl">工作记录软件 <small>Work Record <span id="hdVer"></span></small></span>
+    <span class="sub" id="hdUser">—</span>
+  </div>
+  <div class="wrap" id="mainWrap">
+    <button class="btn org" id="btnNew" style="padding:17px;font-size:19px">＋ 新任务（进房先拍照）<small>New Room Task</small></button>
+    <button class="btn" id="btnRetro" style="margin-top:10px;background:#4a5d85">📥 补录导入 <small>Retro Import</small></button>
+    <div id="secActive"></div>
+    <div id="secToday"></div>
+    <div id="secPack"></div>
+  </div>
+  <div class="tabbar">
+    <button class="on" data-tab="home"><span class="ico">🏠</span>今日 Today</button>
+    <button data-tab="hist"><span class="ico">🗂️</span>历史 History</button>
+    <button data-tab="set"><span class="ico">⚙️</span>设置 Setup</button>
+  </div>
+</div>
+
+<!-- ============ 历史 ============ -->
+<div class="scr" id="scrHist">
+  <div class="hdr"><button class="bk" data-back>‹</button><span class="ttl">历史记录 <small>History (30 days)</small></span></div>
+  <div class="wrap" id="histWrap"></div>
+</div>
+
+<!-- ============ 设置 ============ -->
+<div class="scr" id="scrSet">
+  <div class="hdr"><button class="bk" data-back>‹</button><span class="ttl">设置 <small>Settings</small></span></div>
+  <div class="wrap">
+    <div class="card">
+      <div class="kv"><span class="k">姓名 Name</span><span id="setName">—</span></div>
+      <div class="kv"><span class="k">部门 Dept</span><span id="setDept">—</span></div>
+      <div class="kv"><span class="k">工号 ID</span><span id="setId">—</span></div>
+      <div class="kv"><span class="k">今日记录 Today</span><span id="setToday">0</span></div>
+      <div class="kv"><span class="k">版本 Version</span><span id="setVer">2.0</span></div>
+    </div>
+    <button class="btn gry" id="btnEditProfile">修改个人信息 <small>Edit Profile</small></button>
+    <p class="note" style="margin-top:14px">
+      · 记录与照片只保存在本手机，<b>30天后自动清除</b>。<br>
+      · Records are kept on this phone and auto-deleted after 30 days.<br>
+      · 每天下班前点「今日工作完毕」打包发给主管。<br>
+      · Tap "Finish Today" to pack &amp; send to your supervisor daily.
+    </p>
+  </div>
+</div>
+
+<!-- ============ 新任务 ============ -->
+<div class="scr" id="scrNew">
+  <div class="hdr"><button class="bk" data-back>‹</button><span class="ttl">新任务 <small>New Task</small></span></div>
+  <div class="wrap">
+    <div class="card">
+      <label class="lbl" id="nrRoomLbl"><b>房间号 Room No.</b>（必填 required）</label>
+      <input class="inp" id="inpRoom" placeholder="例如 1502" style="font-size:22px;font-weight:700">
+      <label class="lbl"><b>进入时间 Start Time</b>（已自动填好，可修改）</label>
+      <input class="inp timeinp" id="inpEnter" type="text" readonly placeholder="点击选择 tap to set">
+      <label class="lbl">备注 Note（可不填 optional）</label>
+      <input class="inp" id="inpNote" placeholder="例如：地毯有污渍 carpet stain">
+    </div>
+    <button class="btn org" id="btnStartCam" style="padding:17px;font-size:18px">📷 拍「打扫前」照片 <small>Take BEFORE photos</small></button>
+    <p class="note" style="margin-top:10px;text-align:center">空房状态 · 不拍员工 · 同一角度拍摄<br>Empty room · No staff · Same angle</p>
+  </div>
+</div>
+
+<!-- ============ 完工 ============ -->
+<div class="scr" id="scrFinish">
+  <div class="hdr"><button class="bk" data-back>‹</button><span class="ttl" id="fnTitle">完工 <small>Finish</small></span></div>
+  <div class="wrap">
+    <div class="card">
+      <label class="lbl"><b>完成时间 Finish Time</b>（已自动填好，可修改）</label>
+      <input class="inp timeinp" id="inpDone" type="text" readonly placeholder="点击选择 tap to set">
+    </div>
+    <button class="btn org" id="btnFinishCam" style="padding:17px;font-size:18px">📷 拍「完工」照片 <small>Take AFTER photos</small></button>
+    <p class="note" style="margin-top:10px;text-align:center">与打扫前同一角度拍摄 Same angle as before-photo</p>
+  </div>
+</div>
+
+<!-- ============ 补录导入（一页式） ============ -->
+<div class="scr" id="scrRetro">
+  <div class="hdr"><button class="bk" data-back>‹</button><span class="ttl">补录导入 <small>Retro Import</small></span></div>
+  <div class="wrap">
+    <div class="card">
+      <label class="lbl"><b>日期 Date</b>（哪天干的活）</label>
+      <input class="inp" id="rtDate" type="date">
+      <label class="lbl" id="rtRoomLbl"><b>房间号 Room No.</b>（必填 required）</label>
+      <input class="inp" id="rtRoom" placeholder="例如 1502" style="font-size:20px;font-weight:700">
+      <div class="row" style="margin-top:2px">
+        <div style="flex:1"><label class="lbl"><b>进入时间 Start</b></label><input class="inp timeinp" id="rtEnter" type="text" readonly placeholder="点击选择"></div>
+        <div style="flex:1"><label class="lbl"><b>完成时间 Finish</b></label><input class="inp timeinp" id="rtDone" type="text" readonly placeholder="点击选择"></div>
+      </div>
+      <label class="lbl">备注 Note（可不填）</label>
+      <input class="inp" id="rtNote" placeholder="例如：当时手机没带 phone not with me">
+    </div>
+    <div class="card">
+      <h3 class="sec" style="margin-top:2px" id="rtBefHd">打扫前照片 BEFORE（<span id="rtBefN">0</span>张）</h3>
+      <div class="thumbs" id="rtBefThumbs"></div>
+      <button class="btn gry sm" id="rtBefBtn" style="width:100%">🖼 导入「打扫前」照片 <small>Import BEFORE photos</small></button>
+    </div>
+    <div class="card">
+      <h3 class="sec" style="margin-top:2px">完工照片 AFTER（<span id="rtAftN">0</span>张）</h3>
+      <div class="thumbs" id="rtAftThumbs"></div>
+      <button class="btn gry sm" id="rtAftBtn" style="width:100%">🖼 导入「完工」照片 <small>Import AFTER photos</small></button>
+    </div>
+    <button class="btn grn" id="rtSave" style="padding:16px;font-size:18px">✓ 完成补录 · 生成报备卡 <small>Save &amp; Generate Card</small></button>
+    <p class="note" style="margin-top:10px;text-align:center">报备卡上的时间以上面填写的为准；照片水印会标注「导入」。<br>Card uses the times entered above; photos are watermarked as IMPORTED.</p>
+  </div>
+</div>
+
+<!-- ============ 拍照会话 ============ -->
+<div class="scr" id="scrCam">
+  <div class="hdr"><button class="bk" data-back>‹</button><span class="ttl" id="camTitle">拍摄</span></div>
+  <div class="wrap">
+    <div class="card">
+      <div class="thumbs" id="camThumbs"></div>
+      <p class="note" id="camHint">几张都行（最多9张）。照片自动打上房号、姓名、时间水印。<br>Any number of photos (max 9), auto watermarked.</p>
+    </div>
+    <div class="row">
+      <button class="btn sm org" id="btnShoot">📷 拍照 Photo</button>
+      <button class="btn sm grn" id="btnCamDone" disabled>✓ 确认 OK</button>
+    </div>
+    <p class="note" style="margin-top:8px;text-align:center">新任务只能现场实拍。需要导入照片请回主页用「补录导入」。<br>Live camera only here. To import photos, use "Retro Import" on the home page.</p>
+  </div>
+</div>
+
+<!-- ============ 报备卡预览 ============ -->
+<div class="scr" id="scrCard">
+  <div class="hdr"><button class="bk" data-back>‹</button><span class="ttl" id="cdTitle">报备卡 <small>Report Card</small></span></div>
+  <div class="wrap">
+    <img class="cardimg" id="cardImg">
+    <div style="height:12px"></div>
+    <div class="row">
+      <button class="btn sm" id="btnCardShare">📤 分享 Share</button>
+      <button class="btn sm gry" id="btnCardBack">返回 Back</button>
+    </div>
+    <p class="note" style="margin-top:10px;text-align:center">报备卡已自动保存，今日工作完毕时会一起打包<br>Saved automatically; included in today's package</p>
+  </div>
+</div>
+
+<!-- ============ 修改已完成记录（仅房号/时间） ============ -->
+<div class="scr" id="scrEdit">
+  <div class="hdr"><button class="bk" data-back>‹</button><span class="ttl">修改记录 <small>Edit Record</small></span></div>
+  <div class="wrap">
+    <div class="card">
+      <label class="lbl" id="edRoomLbl"><b>房间号 Room No.</b></label>
+      <input class="inp" id="edRoom" style="font-size:20px;font-weight:700">
+      <div class="row" style="margin-top:2px">
+        <div style="flex:1"><label class="lbl"><b>进入时间 Start</b></label><input class="inp timeinp" id="edEnter" type="text" readonly placeholder="点击选择"></div>
+        <div style="flex:1"><label class="lbl"><b>完成时间 Finish</b></label><input class="inp timeinp" id="edDone" type="text" readonly placeholder="点击选择"></div>
+      </div>
+      <p class="note" style="margin-top:10px">日期不变；照片不可修改，照片水印上的原房号/时间也不会改变。保存后报备卡自动重新生成。<br>Photos and their watermarks stay unchanged; the report card regenerates on save.</p>
+    </div>
+    <button class="btn grn" id="edSave" style="padding:16px;font-size:18px">确 定 <small>OK — 保存并重新生成报备卡</small></button>
+    <div style="height:10px"></div>
+    <button class="btn gry" data-back>取消 Cancel</button>
+  </div>
+</div>
+
+<!-- ============ 记录详情 ============ -->
+<div class="scr" id="scrDetail">
+  <div class="hdr"><button class="bk" data-back>‹</button><span class="ttl" id="dtTitle">记录</span></div>
+  <div class="wrap" id="dtWrap"></div>
+</div>
+
+<div id="viewer"><button class="x">✕</button><div class="imgbox"><img id="viewerImg"></div><div class="cap" id="viewerCap"></div></div>
+
+<!-- 打包后发送：只有一个发送按钮（CARSON 拍板，蓝牙去掉）。
+     发不出去（老系统 / 不认压缩包）时，同一个弹层里换成「长按报备卡存相册」的退路。 -->
+<div id="sendDlg" style="position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(15,20,35,.6);z-index:85;display:none;align-items:flex-end;justify-content:center">
+  <div style="background:#fff;border-radius:18px 18px 0 0;padding:20px 16px calc(24px + env(safe-area-inset-bottom));width:100%;max-width:640px">
+    <p style="font-weight:700;font-size:17px;text-align:center;margin-bottom:4px" id="sdTitle">打包完成</p>
+    <p class="note" style="text-align:center;margin-bottom:14px" id="sdSub"></p>
+    <div id="sdMain">
+      <button class="btn" id="sdShare" style="margin-bottom:10px">📤 发送 <small>微信 WeChat · 隔空投送 AirDrop · 邮件 Email</small></button>
+    </div>
+    <div id="sdFall" style="display:none">
+      <p id="sdFallTip" style="font-size:15px;line-height:1.6;color:#5b4a1f;background:#fff8e1;border:1px solid #ffe0a3;border-radius:10px;padding:11px 12px;margin-bottom:10px"></p>
+      <div id="sdCards" style="max-height:46vh;overflow-y:auto;-webkit-overflow-scrolling:touch;margin-bottom:12px"></div>
+    </div>
+    <button class="btn gry" id="sdClose">关闭 Close</button>
+  </div>
+</div>
+<div id="toast"></div>
+
+<!-- 时间选择器（APP自建，确定键） -->
+<div id="tpSheet" style="position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(15,20,35,.55);z-index:90;display:none;align-items:flex-end;justify-content:center">
+  <div style="background:#fff;border-radius:18px 18px 0 0;padding:20px 16px calc(24px + env(safe-area-inset-bottom));width:100%;max-width:640px">
+    <p style="font-weight:700;font-size:17px;text-align:center;margin-bottom:14px" id="tpTitle">选择时间 Set Time</p>
+    <div class="row">
+      <select class="inp" id="tpH" style="flex:1;font-size:22px;text-align:center"></select>
+      <span style="font-size:24px;font-weight:700;align-self:center">:</span>
+      <select class="inp" id="tpM" style="flex:1;font-size:22px;text-align:center"></select>
+    </div>
+    <div class="row" style="margin-top:16px">
+      <button class="btn sm gry" id="tpCancel">取消 Cancel</button>
+      <button class="btn sm" id="tpOK" style="background:#2d5cad">确 定 OK</button>
+    </div>
+  </div>
+</div>
+
+<!-- 暂停原因 -->
+<div id="pauseSheet" style="position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(15,20,35,.55);z-index:90;display:none;align-items:flex-end;justify-content:center">
+  <div style="background:#fff;border-radius:18px 18px 0 0;padding:20px 16px calc(24px + env(safe-area-inset-bottom));width:100%;max-width:640px">
+    <p style="font-weight:700;font-size:17px;text-align:center;margin-bottom:4px">⏸ 暂停原因 Pause Reason</p>
+    <p class="note" style="text-align:center;margin-bottom:12px">临时去做什么？选一个或自己填写</p>
+    <div id="prChips" class="chips"></div>
+    <input class="inp" id="prCustom" placeholder="其他原因（自己填写）Other reason">
+    <div class="row" style="margin-top:14px">
+      <button class="btn sm gry" id="prCancel">取消 Cancel</button>
+      <button class="btn sm" id="prOK" style="background:#7b1fa2">⏸ 开始暂停 Pause</button>
+    </div>
+  </div>
+</div>
+<!-- ============ 安装引导页（没从桌面图标打开时，只给看这一页） ============ -->
+<div id="guide">
+  <div class="gwrap">
+    <img class="gicon" id="gIcon" src="apple-touch-icon.png" alt="">
+    <p class="gttl">工作记录软件</p>
+    <p class="gsub" id="gSub">先装到手机桌面 Install first</p>
+    <div id="gWarn"></div>
+    <div id="gSteps"></div>
+    <div id="gExtra"></div>
+    <div class="gtip" id="gTip">以后都从桌面上的图标打开。<em>Always open from the icon on your home screen.</em></div>
+    <p class="gnote" id="gNote" style="display:none"></p>
+    <div class="gpoint" id="gPoint" style="display:none"><span id="gPointTxt">点这里 Tap here</span><span class="garw">↓</span></div>
+  </div>
+</div>
+
+<div id="busy"><div class="bx"><div class="spin"></div><div id="busyTxt">处理中…</div></div></div>
+<input type="file" id="camInput" accept="image/*" capture="environment" hidden>
+<input type="file" id="galInput" accept="image/*" multiple hidden>
+
+<script src="jszip.min.js"></script>
+<script>
+/* ========== 老系统退路（iOS 12.2 等）：缺的自己补上，新系统这段不生效 ========== */
+/* 1) Element.closest / matches */
+(function(){
+  var ep=window.Element&&Element.prototype;if(!ep)return;
+  if(!ep.matches)ep.matches=ep.webkitMatchesSelector||ep.msMatchesSelector||function(s){
+    var a=(this.document||this.ownerDocument).querySelectorAll(s),i=a.length;
+    while(--i>=0&&a[i]!==this){}
+    return i>-1;
+  };
+  if(!ep.closest)ep.closest=function(s){
+    var el=this;
+    while(el&&el.nodeType===1){if(el.matches(s))return el;el=el.parentElement||el.parentNode}
+    return null;
+  };
+})();
+/* 2) canvas.toBlob：没有就用 toDataURL 自己转成 Blob（照片水印、报备卡要用） */
+(function(){
+  var cp=window.HTMLCanvasElement&&HTMLCanvasElement.prototype;if(!cp||cp.toBlob)return;
+  cp.toBlob=function(cb,type,q){
+    var url;
+    try{url=q===undefined?this.toDataURL(type||'image/png'):this.toDataURL(type||'image/png',q)}catch(e){cb(null);return}
+    var head=url.split(','),bin;
+    try{bin=atob(head[1]||'')}catch(e2){cb(null);return}
+    var buf=new Uint8Array(bin.length);
+    for(var i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);
+    var m=head[0].match(/:(.*?);/),mime=m?m[1]:(type||'image/png'),b;
+    try{b=new Blob([buf],{type:mime})}catch(e3){cb(null);return}
+    cb(b);
+  };
+})();
+
+/* ================= 基础 ================= */
+var $=function(s){return document.querySelector(s)};
+var APPVER='3.6';
+function toast(m,ms){var t=$('#toast');t.innerHTML=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(function(){t.style.display='none'},ms||2400)}
+function busy(txt){var b=$('#busy');if(txt===false){b.classList.remove('on');return}$('#busyTxt').innerHTML=txt;b.classList.add('on')}
+function pad(n){return n<10?'0'+n:''+n}
+function fmtDate(ts){var d=new Date(ts);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function fmtTime(ts){var d=new Date(ts);return pad(d.getHours())+':'+pad(d.getMinutes())}
+function fmtFull(ts){return fmtDate(ts)+' '+fmtTime(ts)}
+/* 净工作时长（扣除暂停）：进行中传now，已完成用doneTime */
+function workedMins(r,now){
+  var paused=r.pausedMs||0;
+  if(r.pauseStart)paused+=((now||Date.now())-r.pauseStart);
+  var end=r.doneTime||now||Date.now();
+  return Math.max(0,Math.round((end-r.enterTime-paused)/60000));
+}
+function pausedTotalMins(r){
+  var p=r.pausedMs||0;
+  if(r.pauseStart)p+=(Date.now()-r.pauseStart);
+  return Math.round(p/60000);
+}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
+function esc(s){return (s==null?'':String(s)).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function timeToTs(dateStr,hm){ // '2026-07-14','09:15' -> ms
+  var p=(hm||'').split(':');var d=new Date(dateStr+'T00:00:00');
+  d.setHours(parseInt(p[0]||0,10),parseInt(p[1]||0,10),0,0);return d.getTime();
+}
+
+/* ================= 本地数据库 ================= */
+var db;
+function idbOpenOnce(){return new Promise(function(res,rej){
+  var r;
+  try{r=indexedDB.open('pvh_photolog2',1)}catch(e){rej(e);return}
+  r.onupgradeneeded=function(e){var d=e.target.result;
+    if(!d.objectStoreNames.contains('records')){var s=d.createObjectStore('records',{keyPath:'id'});s.createIndex('date','date');}
+    if(!d.objectStoreNames.contains('photos')){var p=d.createObjectStore('photos',{keyPath:'key'});p.createIndex('rid','rid');}
+  };
+  r.onsuccess=function(){db=r.result;res()};
+  r.onerror=function(){rej(r.error||new Error('open failed'))};
+  r.onblocked=function(){rej(new Error('blocked'))};
+})}
+/* 2) 数据库打不开：有的 iPhone（刚装好、刚从后台叫起来、或者系统正忙）第一下 indexedDB.open
+      既不成功也不报错，就那么挂着。所以等 3 秒没回话就当它废了，重新开一次，最多开 3 次。
+      3 次都不行 → 启动那段会显示「打不开记录，请关掉重新打开」，不会留个白屏给员工看。
+      挂住那一次万一后来自己开成了（db 已经有值），就直接用它，不再重试。 */
+var IDB_WAIT_MS=3000, IDB_TRIES=3;
+function idbOpen(){
+  var n=0;
+  function attempt(){
+    n++;
+    return new Promise(function(res,rej){
+      var over=false;
+      var timer=setTimeout(function(){over=true;rej(new Error('数据库没反应 timeout'))},IDB_WAIT_MS);
+      idbOpenOnce().then(
+        function(){if(over)return;clearTimeout(timer);res()},
+        function(e){if(over)return;clearTimeout(timer);rej(e)}
+      );
+    }).catch(function(e){
+      if(db)return;                 /* 慢的那次其实开成了 */
+      if(n>=IDB_TRIES)throw e;
+      return attempt();
+    });
+  }
+  return attempt();
+}
+function tx(store){return db.transaction(store, arguments.length>1?arguments[1]:'readwrite').objectStore(store)}
+function putRec(rec){return new Promise(function(res,rej){var q=tx('records').put(rec);q.onsuccess=res;q.onerror=function(){rej(q.error)}})}
+function getRec(id){return new Promise(function(res){var q=tx('records','readonly').get(id);q.onsuccess=function(){res(q.result)};q.onerror=function(){res(null)}})}
+/* 3) getAll 的退路：老 Safari 的数据库可能没有 getAll，就用游标一条条收，结果一样 */
+function idbAll(src,key){return new Promise(function(res){
+  if(src.getAll){
+    var q=(key===undefined)?src.getAll():src.getAll(key);
+    q.onsuccess=function(){res(q.result||[])};q.onerror=function(){res([])};
+    return;
+  }
+  var out=[];
+  var c=(key===undefined)?src.openCursor():src.openCursor(IDBKeyRange.only(key));
+  c.onsuccess=function(e){var cur=e.target.result;if(!cur){res(out);return}out.push(cur.value);cur.continue()};
+  c.onerror=function(){res(out)};
+})}
+function allRecs(){return idbAll(tx('records','readonly'))}
+function delRec(id){return new Promise(function(res){var q=tx('records').delete(id);q.onsuccess=res;q.onerror=res})}
+/* 1) 照片的存法：老 iOS 把 Blob 整个塞进数据库，偶尔再读出来就是坏的（长度 0、画不出来）。
+      改成存之前先用 FileReader 读成原始数据（ArrayBuffer）再存，读出来时再拼回 Blob。
+      转换一定在开数据库操作之前做完 —— 老 Safari 的事务里一等异步就自己结束了。
+      老格式（直接存 Blob 的那些记录）照样读得出：photosOf 两种都认，有 blob 就用 blob。 */
+function blobToBuf(b){return new Promise(function(res,rej){
+  var fr=new FileReader();
+  fr.onload=function(){res(fr.result)};
+  fr.onerror=function(){rej(fr.error||new Error('读不出照片 read failed'))};
+  try{fr.readAsArrayBuffer(b)}catch(e){rej(e)}
+})}
+function putPhoto(o){
+  if(!o||!o.blob)return Promise.reject(new Error('没有照片 no photo'));
+  var mime=o.blob.type||'image/jpeg';
+  return blobToBuf(o.blob).then(function(buf){    /* 先转完，再开事务 */
+    return new Promise(function(res,rej){
+      var row={key:o.key,rid:o.rid,kind:o.kind,idx:o.idx,buf:buf,mime:mime};
+      var q;
+      try{q=tx('photos').put(row)}catch(e){rej(e);return}
+      q.onsuccess=function(){res()};
+      q.onerror=function(){rej(q.error||new Error('写不进去 put failed'))};
+      if(q.transaction)q.transaction.onabort=function(){rej(q.transaction.error||q.error||new Error('写入中断 abort'))};
+    });
+  });
+}
+function photosOf(rid){return idbAll(tx('photos','readonly').index('rid'),rid).then(function(ps){
+  return ps.map(function(p){
+    if(p&&!p.blob&&p.buf){
+      try{p.blob=new Blob([p.buf],{type:p.mime||'image/jpeg'});p.buf=null}catch(e){p.blob=null}
+    }
+    return p;
+  });
+})}
+/* 4) 手机空间不够：写不进去必须说出来，而且不许留下半条记录 —— 一组照片要么全存上，要么一张不留 */
+var MSG_FULL='照片没存上，手机空间不够<br>Not saved, storage full';
+function isFullErr(e){
+  if(!e)return false;
+  if(e.name==='QuotaExceededError'||e.code===22)return true;
+  return /quota|storage is full|storage full|空间/i.test(String(e.message||''));
+}
+function saveFail(e){toast(isFullErr(e)?MSG_FULL:('保存失败 Save failed：'+(e&&e.message?e.message:e)),4200)}
+function delPhotoKeys(keys){return Promise.all(keys.map(function(k){return new Promise(function(res){
+  var q;try{q=tx('photos').delete(k)}catch(e){res();return}
+  q.onsuccess=function(){res()};q.onerror=function(){res()};
+})}))}
+function putPhotoSet(list){
+  var keys=list.map(function(o){return o.key});
+  return Promise.all(list.map(function(o){return putPhoto(o)}))
+    .catch(function(e){return delPhotoKeys(keys).then(function(){throw e})});
+}
+function delPhotosOf(rid){return photosOf(rid).then(function(ps){return Promise.all(ps.map(function(p){return new Promise(function(res){var q=tx('photos').delete(p.key);q.onsuccess=res;q.onerror=res})}))})}
+
+/* ================= 配置 ================= */
+function cfg(k,v){if(v===undefined){try{return JSON.parse(localStorage.getItem('pvh_'+k))}catch(e){return null}}localStorage.setItem('pvh_'+k,JSON.stringify(v))}
+function profile(){return cfg('profile')}
+/* 部门化文案：客房部用「房间号/打扫前」，其他部门用「工作位置/工作前」 */
+function isHKDept(dept){return (dept||'').indexOf('客房')===0}
+function isHK(){var p=profile();return !p||isHKDept(p.dept)}
+function T(){
+  return isHK()
+    ?{room:'房间号 Room No.',roomPh:'例如 1502',before:'打扫前',beforeEN:'BEFORE',newSub:'进房先拍照'}
+    :{room:'工作位置 Location',roomPh:'例如 B1泵房 / 大堂空调',before:'工作前',beforeEN:'BEFORE',newSub:'开工先拍照'};
+}
+
+/* ================= 拍照与水印压缩 ================= */
+var camResolve=null;
+$('#camInput').addEventListener('change',function(){
+  var f=this.files&&this.files[0];this.value='';
+  if(!f||!camResolve)return;var r=camResolve;camResolve=null;r(f);
+});
+function takePhoto(){return new Promise(function(res){camResolve=res;$('#camInput').click()})}
+var galResolve=null;
+$('#galInput').addEventListener('change',function(){
+  var fs=this.files?Array.prototype.slice.call(this.files):[];this.value='';
+  if(!galResolve)return;var r=galResolve;galResolve=null;r(fs);
+});
+function pickPhotos(){return new Promise(function(res){galResolve=res;$('#galInput').click()})}
+/* ===== 原生直送通道：APK内由安卓层转码后直接推送照片数据，绕开新系统文件沙箱 ===== */
+function b64ToBlob(b64){
+  var bin=atob(b64),n=bin.length,u=new Uint8Array(n);
+  for(var i=0;i<n;i++)u[i]=bin.charCodeAt(i);
+  return new Blob([u],{type:'image/jpeg'});
+}
+var natList=null,natCur='';
+window.onNativePhotoBegin=function(){natList=[];natCur=''};
+window.onNativePhotoChunk=function(part){if(natList!==null)natCur+=part};
+window.onNativePhotoDone=function(){
+  try{if(natList!==null&&natCur)natList.push(b64ToBlob(natCur))}catch(e){}
+  natCur='';
+};
+window.onNativePhotoEnd=function(){
+  var list=natList||[];natList=null;natCur='';
+  if(camResolve){var r=camResolve;camResolve=null;r(list[0]||null)}
+  else if(galResolve){var r2=galResolve;galResolve=null;r2(list)}
+  else if(list.length){ /* 页面曾被系统重启（部分厂商激进省电），拍照会话已丢失 */
+    toast('⚠️ 页面被系统重启，刚拍的照片未能挂到任务上，请重新进入任务再拍一次<br>Session was restarted by the system — please retake',6000);
+  }
+};
+window.onNativePhotoFail=function(info){
+  toast('⚠️ 拍照诊断 Debug：'+esc(info)+'<br>请把此提示截图反馈',9000);
+};
+/* ===== 老 iPhone 的照片方向（iOS 13.4 以前，照片画到画布上会横着） =====
+   iOS 13.4 起 Safari 自己会按照片里的方向信息转正；13.3 及以前不会。
+   手上没有老手机能试，所以开机用下面这张 4×2、方向写着「该顺时针转 90 度」的小 JPEG 实地试一次：
+   画出来变成 2×4（竖的）＝ 系统自己会转，我们一根手指都不动（不许再转一次）；
+   还是 4×2（横的）＝ 系统不会转，我们自己读照片里的方向信息转正，8 种方向值都管。 */
+var ORIENT_PROBE='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4QAiRXhpZgAATU0AKgAAAAgAAQESAAMAAAABAAYAAAAAAAD/2wBDAFA3PEY8MlBGQUZaVVBfeMiCeG5uePWvuZHI////////////////////////////////////////////////////wAALCAACAAQBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAA//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8Ad//Z';
+var autoOrient=null;      // null＝还没试过；true＝系统自己会转；false＝要我们自己转
+var orientProbe=null;     // 开机只试一次，之后一直用这个结果
+function probeAutoOrient(){
+  if(autoOrient!==null)return Promise.resolve(autoOrient);
+  if(orientProbe)return orientProbe;
+  orientProbe=new Promise(function(res){
+    var im=new Image();
+    var done=function(v){autoOrient=v;res(v)};
+    // 竖过来了 → 系统会转
+    im.onload=function(){done(im.naturalWidth<im.naturalHeight)};
+    // 这张图是写死在页面里的，理论上不会读不出来；真读不出来就按老系统办（自己转），
+    // 反正下面画的时候会叫浏览器别自己转，不会转两次。
+    im.onerror=function(){done(false)};
+    im.src=ORIENT_PROBE;
+  });
+  return orientProbe;
+}
+/* 从 JPEG 里读方向信息（1~8）。不是 JPEG、没写方向、读坏了，都当 1（本来就是正的）。
+   只读开头 64KB —— 方向信息就在开头，不用把整张照片读进内存。 */
+function exifOrientation(file){
+  return new Promise(function(res){
+    var head=file;
+    try{if(file.slice)head=file.slice(0,65536)}catch(e){}
+    var r=new FileReader();
+    r.onerror=function(){res(1)};
+    r.onload=function(){
+      var o=1;
+      try{o=jpegOrient(new DataView(r.result))}catch(e){o=1}
+      res(o);
+    };
+    try{r.readAsArrayBuffer(head)}catch(e){res(1)}
+  });
+}
+function jpegOrient(v){
+  if(v.byteLength<4||v.getUint16(0,false)!==0xFFD8)return 1;   // 不是 JPEG
+  var off=2;
+  while(off+4<=v.byteLength){
+    if(v.getUint8(off)!==0xFF)return 1;                        // 段对不上，不猜
+    var mk=v.getUint8(off+1);
+    if(mk===0xD8||mk===0x01||(mk>=0xD0&&mk<=0xD7)){off+=2;continue}
+    if(mk===0xD9||mk===0xDA)return 1;                          // 到图像数据了，没方向信息
+    var len=v.getUint16(off+2,false);
+    if(len<2)return 1;
+    // APP1 段，开头是 "Exif\0\0"
+    if(mk===0xE1&&off+12<=v.byteLength&&v.getUint32(off+4,false)===0x45786966&&v.getUint16(off+8,false)===0x0000){
+      return tiffOrient(v,off+10);
+    }
+    off+=2+len;
+  }
+  return 1;
+}
+function tiffOrient(v,tiff){
+  if(tiff+8>v.byteLength)return 1;
+  var bo=v.getUint16(tiff,false),le;
+  if(bo===0x4949)le=true;else if(bo===0x4D4D)le=false;else return 1;   // II=小端 MM=大端
+  if(v.getUint16(tiff+2,le)!==0x002A)return 1;
+  var ifd=tiff+v.getUint32(tiff+4,le);
+  if(ifd+2>v.byteLength)return 1;
+  var n=v.getUint16(ifd,le);
+  for(var i=0;i<n;i++){
+    var e=ifd+2+i*12;
+    if(e+12>v.byteLength)break;
+    if(v.getUint16(e,le)===0x0112){                            // 0x0112 = Orientation
+      var o=v.getUint16(e+8,le);
+      return (o>=1&&o<=8)?o:1;
+    }
+  }
+  return 1;
+}
+/* 8 种方向值 → 画布的摆法。
+   返回 canvas setTransform 的 6 个数：画出来的点 x'=a*x+c*y+e、y'=b*x+d*y+f。
+   dw、dh 是照片按原样（还没转）缩放后的宽高。 */
+function orientMatrix(o,dw,dh){
+  switch(o){
+    case 2:return [-1,0,0,1,dw,0];      // 左右照镜子
+    case 3:return [-1,0,0,-1,dw,dh];    // 转 180 度
+    case 4:return [1,0,0,-1,0,dh];      // 上下照镜子
+    case 5:return [0,1,1,0,0,0];        // 沿左上—右下对角线翻
+    case 6:return [0,1,-1,0,dh,0];      // 顺时针转 90 度（手机竖着拍最常见这个）
+    case 7:return [0,-1,-1,0,dh,dw];    // 沿右上—左下对角线翻
+    case 8:return [0,-1,1,0,0,dw];      // 逆时针转 90 度
+  }
+  return [1,0,0,1,0,0];                 // 1 或认不出来：原样
+}
+function orientTurns(o){return o>=5&&o<=8}   // 这 4 种转完宽高要对调
+function compressWithMark(file,markLines){
+  return probeAutoOrient().then(function(auto){
+    if(auto)return 1;                   // 系统已经转正了，不许再转一次
+    return exifOrientation(file);
+  }).then(function(o){
+    return drawWithMark(file,markLines,o);
+  });
+}
+function drawWithMark(file,markLines,o){
+  return new Promise(function(res,rej){
+    var img=new Image();var url=URL.createObjectURL(file);
+    /* 转不转只看开机那次探针的结果（autoOrient），不许在这里再猜一遍：
+       新浏览器自己一定会转、拦不住（CSS image-orientation:none 和
+       createImageBitmap({imageOrientation:'none'}) 都试过，Chromium 上都没用），
+       所以「会转的」这边我们必须一根手指都不动。 */
+    img.onload=function(){
+      URL.revokeObjectURL(url);
+      var MAX=1600,w=img.naturalWidth,h=img.naturalHeight,sc=Math.min(1,MAX/Math.max(w,h));
+      var dw=Math.round(w*sc),dh=Math.round(h*sc);          // 照片本身（还没转）缩放后的宽高
+      var turn=orientTurns(o);
+      var cw=turn?dh:dw,ch=turn?dw:dh;                      // 转正以后的画布宽高
+      var c=document.createElement('canvas');c.width=cw;c.height=ch;
+      var g=c.getContext('2d');
+      var m=orientMatrix(o,dw,dh);
+      g.setTransform(m[0],m[1],m[2],m[3],m[4],m[5]);
+      g.drawImage(img,0,0,dw,dh);
+      g.setTransform(1,0,0,1,0,0);                          // 摆正了再画水印，水印永远在转正后的下边
+      var fs=Math.max(15,Math.round(cw/38));var lh=Math.round(fs*1.45);var bh=lh*markLines.length+Math.round(fs*.9);
+      g.fillStyle='rgba(0,0,0,0.45)';g.fillRect(0,ch-bh,cw,bh);
+      g.fillStyle='#fff';g.font='600 '+fs+'px sans-serif';g.textBaseline='middle';
+      var y0=ch-bh+Math.round(fs*.45);
+      for(var i=0;i<markLines.length;i++){g.fillText(markLines[i],Math.round(fs*.7),y0+lh*i+Math.round(lh/2));}
+      c.toBlob(function(b){b?res(b):rej(new Error('压缩失败'))},'image/jpeg',0.8);
+    };
+    img.onerror=function(){URL.revokeObjectURL(url);rej(new Error('无法读取照片，请再拍一次；若反复出现，请到相机设置把照片格式改为JPEG（关闭高效/HEIF格式）<br>Cannot read photo — retake, or set camera format to JPEG'))};
+    img.src=url;
+  });
+}
+function blobToImg(b){return new Promise(function(res,rej){var i=new Image();var u=URL.createObjectURL(b);i.onload=function(){res(i)};i.onerror=rej;i.src=u})}
+function blobToB64(b){return new Promise(function(res){var r=new FileReader();r.onload=function(){res(r.result.split(',')[1])};r.readAsDataURL(b)})}
+
+/* ================= 报备卡生成（按模板 · 中英对照） ================= */
+function drawCover(g,img,x,y,w,h){ // object-fit:cover
+  var ir=img.naturalWidth/img.naturalHeight, br=w/h, sx,sy,sw,sh;
+  if(ir>br){sh=img.naturalHeight;sw=sh*br;sx=(img.naturalWidth-sw)/2;sy=0}
+  else{sw=img.naturalWidth;sh=sw/br;sx=0;sy=(img.naturalHeight-sh)/2}
+  g.drawImage(img,sx,sy,sw,sh,x,y,w,h);
+}
+function rr(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+/* 多张照片自动排版：根据张数决定网格 (列数,行数) */
+function gridOf(n){
+  if(n<=1)return [1,1];
+  if(n===2)return [1,2];
+  if(n<=4)return [2,2];
+  if(n<=6)return [2,3];
+  return [3,3];
+}
+function drawPhotoGrid(g,imgs,x,y,w,h,BLUE){
+  var n=Math.min(imgs.length,9);
+  var cr=gridOf(n),cols=cr[0],rows=cr[1],gap=14;
+  var cw=(w-gap*(cols-1))/cols, chh=(h-gap*(rows-1))/rows;
+  for(var i=0;i<n;i++){
+    var cx=x+(i%cols)*(cw+gap), cy=y+Math.floor(i/cols)*(chh+gap);
+    rr(g,cx,cy,cw,chh,14);g.save();g.clip();
+    drawCover(g,imgs[i],cx,cy,cw,chh);g.restore();
+    rr(g,cx,cy,cw,chh,14);g.strokeStyle=BLUE;g.lineWidth=3;g.stroke();
+  }
+}
+/* A4 比例画布：1654 x 2339（210x297mm @200dpi），可直接打印 */
+function makeCard(rec,befBlobs,aftBlobs){
+  return Promise.all(befBlobs.map(blobToImg)).then(function(befIms){
+    return Promise.all(aftBlobs.map(blobToImg)).then(function(aftIms){
+      var W=1654,H=2339;
+      var c=document.createElement('canvas');c.width=W;c.height=H;
+      var g=c.getContext('2d');
+      var BLUE='#1d3a6e',BLUE2='#2d5cad',GREY='#5a6478',LINE='#c9d4e6';
+      var hk=isHKDept(rec.dept);
+      var W_TITLE=hk?'客房打扫前后拍照报备':'工作前后拍照报备';
+      var W_TITLE_EN=hk?'Room Cleaning Before & After Photo Report':'Work Before & After Photo Report';
+      var W_SUB=hk?'空房状态，不拍员工，只拍时间与房号':'不拍员工，只拍时间与工作位置';
+      var W_SUB_EN=hk?'Empty room only · No staff in photos':'No staff in photos · Time & location only';
+      var W_BEF=hk?'打扫前照片':'工作前照片';
+      var W_BEF_EN=hk?'Before Cleaning':'Before Work';
+      var W_AFT_EN=hk?'After Cleaning':'After Work';
+      var W_STIME=hk?'打扫前时间：':'开始时间：';
+      var W_ROOM=hk?'房间号：':'工作位置：';
+      var W_ROOM_EN=hk?'Room No.':'Location';
+      g.fillStyle='#eef3fa';g.fillRect(0,0,W,H);
+      /* 标题 */
+      g.textAlign='center';g.textBaseline='alphabetic';
+      g.fillStyle=BLUE;g.font='800 92px "Microsoft YaHei",sans-serif';
+      g.fillText(W_TITLE,W/2,142);
+      g.font='700 54px sans-serif';
+      g.fillText(W_TITLE_EN,W/2,222);
+      g.fillStyle='#333c50';g.font='42px sans-serif';
+      g.fillText(W_SUB,W/2,300);
+      g.font='34px sans-serif';g.fillStyle=GREY;
+      g.fillText(W_SUB_EN,W/2,352);
+      /* 白色主面板 */
+      rr(g,50,400,W-100,1560,30);g.fillStyle='#fff';g.fill();
+      /* 两列标题 */
+      var x1=90, colW=(W-100-120)/2, x2=x1+colW+40;
+      g.textAlign='center';
+      g.fillStyle=BLUE;g.font='700 56px "Microsoft YaHei",sans-serif';
+      g.fillText(W_BEF,x1+colW/2,492);
+      g.fillText('完工照片',x2+colW/2,492);
+      g.font='600 32px sans-serif';g.fillStyle=BLUE2;
+      g.fillText(W_BEF_EN,x1+colW/2,540);
+      g.fillText(W_AFT_EN,x2+colW/2,540);
+      /* 照片区（2张以上自动排版） */
+      var py=566, ph=800;
+      drawPhotoGrid(g,befIms,x1,py,colW,ph,BLUE);
+      drawPhotoGrid(g,aftIms,x2,py,colW,ph,BLUE);
+      /* 中缝分隔线 */
+      g.strokeStyle='#e4eaf4';g.lineWidth=2;
+      g.beginPath();g.moveTo(x2-20,py);g.lineTo(x2-20,py+ph);g.stroke();
+      /* 字段 */
+      function field(x,y,w,label,en,val){
+        g.textAlign='left';
+        g.font='600 42px "Microsoft YaHei",sans-serif';g.fillStyle='#1c2333';
+        g.fillText(label,x,y);
+        var lw=g.measureText(label).width;
+        g.font='32px sans-serif';g.fillStyle=GREY;
+        g.fillText(en,x,y+40);
+        g.font='700 44px sans-serif';g.fillStyle=BLUE;
+        g.fillText(val||'—',x+lw+28,y);
+        g.strokeStyle=LINE;g.lineWidth=2;
+        g.beginPath();g.moveTo(x+lw+20,y+14);g.lineTo(x+w,y+14);g.stroke();
+      }
+      /* 时间行 */
+      var ty=py+ph+84;
+      field(x1,ty,colW,W_STIME,'Start Time',fmtTime(rec.enterTime));
+      field(x2,ty,colW,'完工时间：','Finish Time',fmtTime(rec.doneTime));
+      /* 分隔线 */
+      g.strokeStyle='#dbe3f0';g.lineWidth=2;
+      g.beginPath();g.moveTo(84,ty+66);g.lineTo(W-84,ty+66);g.stroke();
+      /* 信息区 */
+      var iy=ty+152;
+      field(x1,iy,     colW,'姓名：','Name',rec.staffName);
+      field(x2,iy,     colW,'日期：','Date',rec.date);
+      field(x1,iy+128, colW,W_ROOM,W_ROOM_EN,rec.room);
+      field(x2,iy+128, colW,'用时：','Duration',workedMins(rec)+' 分钟 min');
+      field(x1,iy+256, colW,'部门：','Dept.',rec.dept);
+      field(x2,iy+256, colW,'工号：','Staff ID',rec.staffId||'—');
+      if(rec.note){
+        g.textAlign='left';
+        g.font='600 36px "Microsoft YaHei",sans-serif';g.fillStyle='#1c2333';
+        g.fillText('备注 Note：',x1,iy+364);
+        g.font='36px "Microsoft YaHei",sans-serif';g.fillStyle=GREY;
+        g.fillText(rec.note.slice(0,36),x1+230,iy+364);
+      }
+      if((rec.pausedMs||0)>=60000){
+        g.textAlign='left';
+        g.font='30px "Microsoft YaHei",sans-serif';g.fillStyle=GREY;
+        var prs=pauseReasons(rec);
+        g.fillText(('（暂停 '+Math.round(rec.pausedMs/60000)+' 分钟已扣除'+(prs?('：'+prs):'')+' · paused excluded）').slice(0,46),x1,iy+(rec.note?420:364));
+      }
+      /* 底部要求条 */
+      rr(g,50,H-330,W-100,160,24);g.fillStyle='#1d3a6e';g.fill();
+      g.textAlign='center';
+      g.fillStyle='#fff';g.font='600 42px "Microsoft YaHei",sans-serif';
+      g.fillText(hk?'要求：同一角度拍摄 · 房号清晰 · 照片真实 · 不使用旧照片':'要求：同一角度拍摄 · 位置清晰 · 照片真实 · 不使用旧照片',W/2,H-262);
+      g.font='30px sans-serif';g.globalAlpha=.85;
+      g.fillText(hk?'Same angle · Room No. visible · Real-time photo · No old photos':'Same angle · Location visible · Real-time photo · No old photos',W/2,H-210);
+      g.globalAlpha=1;
+      /* 生成时间戳 */
+      g.fillStyle='#98a2b8';g.font='28px sans-serif';
+      g.fillText('工作记录软件 · 生成于 Generated '+fmtFull(Date.now()),W/2,H-96);
+      return new Promise(function(res,rej){c.toBlob(function(b){b?res(b):rej(new Error('生成失败'))},'image/jpeg',0.85)});
+    });
+  });
+}
+function genCardFor(rec){
+  return photosOf(rec.id).then(function(ps){
+    var bef=ps.filter(function(p){return p.kind==='before'}).sort(function(a,b){return a.idx-b.idx});
+    var aft=ps.filter(function(p){return p.kind==='after'}).sort(function(a,b){return a.idx-b.idx});
+    if(!bef.length||!aft.length)throw new Error('缺少照片 missing photos');
+    return makeCard(rec,bef.map(function(x){return x.blob}),aft.map(function(x){return x.blob})).then(function(cardBlob){
+      return putPhoto({key:rec.id+'_card_0',rid:rec.id,kind:'card',idx:0,blob:cardBlob}).then(function(){return cardBlob});
+    });
+  });
+}
+
+/* ================= 清理（30天） ================= */
+function cleanup(){
+  var limit=Date.now()-30*86400000;
+  allRecs().then(function(rs){rs.forEach(function(r){
+    if((r.enterTime||0)<limit){delPhotosOf(r.id).then(function(){delRec(r.id)})}
+  })});
+}
+
+/* ================= APP自建时间选择器（确定键，替代系统“设置”弹窗） ================= */
+var tpTarget=null;
+(function(){
+  var h='',m='';
+  for(var i=0;i<24;i++)h+='<option value="'+pad(i)+'">'+pad(i)+' 时</option>';
+  for(var j=0;j<60;j++)m+='<option value="'+pad(j)+'">'+pad(j)+' 分</option>';
+  $('#tpH').innerHTML=h;$('#tpM').innerHTML=m;
+})();
+document.addEventListener('click',function(e){
+  var t=e.target.closest('.timeinp');
+  if(!t)return;
+  tpTarget=t;
+  var v=(t.value||fmtTime(Date.now())).split(':');
+  $('#tpH').value=v[0]||'00';$('#tpM').value=v[1]||'00';
+  $('#tpSheet').style.display='flex';
+});
+$('#tpCancel').addEventListener('click',function(){$('#tpSheet').style.display='none';tpTarget=null});
+$('#tpOK').addEventListener('click',function(){
+  if(tpTarget)tpTarget.value=$('#tpH').value+':'+$('#tpM').value;
+  $('#tpSheet').style.display='none';tpTarget=null;
+});
+
+/* ================= 暂停原因弹层 ================= */
+var PR_PRESET=['支援其他房间 Help other room','客人需求 Guest request','用餐休息 Meal break','领取物品 Get supplies'];
+var prSelected='',prTargetId=null;
+function openPauseSheet(id){
+  prTargetId=id;prSelected='';
+  $('#prCustom').value='';
+  $('#prChips').innerHTML=PR_PRESET.map(function(x,i){
+    return '<button class="btn sm gry prchip" data-pr="'+i+'" style="flex:none;padding:9px 13px;font-size:14px">'+x+'</button>';
+  }).join('');
+  $('#pauseSheet').style.display='flex';
+}
+$('#prChips').addEventListener('click',function(e){
+  var c=e.target.closest('.prchip');if(!c)return;
+  prSelected=PR_PRESET[parseInt(c.dataset.pr,10)];
+  document.querySelectorAll('.prchip').forEach(function(x){x.style.background='#e3e7ef';x.style.color='#1c2333'});
+  c.style.background='#7b1fa2';c.style.color='#fff';
+  $('#prCustom').value='';
+});
+$('#prCustom').addEventListener('input',function(){
+  if(this.value){prSelected='';document.querySelectorAll('.prchip').forEach(function(x){x.style.background='#e3e7ef';x.style.color='#1c2333'})}
+});
+$('#prCancel').addEventListener('click',function(){$('#pauseSheet').style.display='none';prTargetId=null});
+$('#prOK').addEventListener('click',function(){
+  var reason=($('#prCustom').value||'').trim()||prSelected;
+  if(!reason){toast('请选择或填写暂停原因<br>Please pick or enter a reason');return}
+  var id=prTargetId;
+  $('#pauseSheet').style.display='none';prTargetId=null;
+  getRec(id).then(function(r){
+    if(!r||r.status!=='active'||r.pauseStart)return;
+    var now=Date.now();
+    r.pauseStart=now;
+    r.pauses=r.pauses||[];
+    r.pauses.push({start:now,end:0,reason:reason});
+    putRec(r).then(function(){toast('⏸ 已暂停：'+esc(reason));refreshHome();if($('#scrDetail').classList.contains('on'))openDetail(id)});
+  });
+});
+
+/* ================= 导航 ================= */
+var stack=['scrMain'];
+function show(id,push){
+  document.querySelectorAll('.scr').forEach(function(s){s.classList.remove('on')});
+  $('#'+id).classList.add('on');
+  if(push!==false){if(stack[stack.length-1]!==id)stack.push(id)}
+  window.scrollTo(0,0);
+}
+function goBack(){
+  if($('#viewer').classList.contains('on')){$('#viewer').classList.remove('on');return true}
+  if(stack.length>1){stack.pop();show(stack[stack.length-1],false);if(stack[stack.length-1]==='scrMain')refreshHome();return true}
+  return false;
+}
+window.onAndroidBack=function(){if(!goBack()&&window.PVH&&PVH.exitApp)PVH.exitApp()};
+document.querySelectorAll('[data-back]').forEach(function(b){b.addEventListener('click',goBack)});
+$('#viewer .x').addEventListener('click',function(){$('#viewer').classList.remove('on')});
+document.querySelector('.tabbar').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  var t=b.dataset.tab;
+  if(t==='home'){stack=['scrMain'];show('scrMain',false);refreshHome()}
+  if(t==='hist'){renderHist();show('scrHist')}
+  if(t==='set'){renderSet();show('scrSet')}
+});
+function viewImg(src,cap){$('#viewerImg').src=src;$('#viewerCap').textContent=cap||'';$('#viewer').classList.add('on')}
+
+/* ================= 个人信息 ================= */
+$('#pfDept').addEventListener('change',function(){
+  $('#pfDeptCustom').style.display=this.value==='_custom'?'block':'none';
+});
+$('#btnSaveProfile').addEventListener('click',function(){
+  var name=($('#pfName').value||'').trim();
+  if(!name){toast('请填写姓名 Please enter your name');return}
+  var dept=$('#pfDept').value;
+  if(dept==='_custom'){dept=($('#pfDeptCustom').value||'').trim();if(!dept){toast('请填写部门 Please enter department');return}}
+  cfg('profile',{name:name,dept:dept,id:($('#pfId').value||'').trim()});
+  toast('已保存 Saved');
+  stack=['scrMain'];show('scrMain',false);refreshHome();
+});
+$('#btnEditProfile').addEventListener('click',function(){
+  var p=profile()||{};
+  $('#pfName').value=p.name||'';$('#pfId').value=p.id||'';
+  var sel=$('#pfDept'),found=false;
+  for(var i=0;i<sel.options.length;i++){if(sel.options[i].value===p.dept){sel.value=p.dept;found=true;break}}
+  if(!found&&p.dept){sel.value='_custom';$('#pfDeptCustom').value=p.dept;$('#pfDeptCustom').style.display='block'}
+  show('scrProfile');
+});
+
+/* ================= 主页 ================= */
+function badgeOf(r){
+  if(r.status==='active')return r.pauseStart?'<span class="badge b-pause">⏸ 已暂停 Paused</span>':'<span class="badge b-act">进行中 Working</span>';
+  if(r.packed)return '<span class="badge b-pack">已打包 Packed</span>';
+  return '<span class="badge b-done">已完成 Done</span>';
+}
+function recCard(r,th){
+  var t2=r.status==='active'
+    ?(r.pauseStart
+      ?('⏸ 已暂停 '+Math.round((Date.now()-r.pauseStart)/60000)+' 分钟（'+esc((r.pauses&&r.pauses.length?r.pauses[r.pauses.length-1].reason.split(' ')[0]:''))+'）· 已工作 '+workedMins(r)+' 分')
+      :('进入 In '+fmtTime(r.enterTime)+' · 已工作 '+workedMins(r)+' 分钟 min'+(pausedTotalMins(r)>0?' · 累计暂停'+pausedTotalMins(r)+'分':'')))
+    :(fmtTime(r.enterTime)+' → '+fmtTime(r.doneTime)+' · 用时 '+workedMins(r)+' 分钟 min'+((r.pausedMs||0)>0?' · 含暂停'+Math.round(r.pausedMs/60000)+'分':''));
+  var inner=(th?'<img class="th" src="'+th+'">':'<div class="th"></div>')+
+    '<div class="inf"><div class="rm">'+esc(r.room)+' '+badgeOf(r)+'</div><div class="tm">'+t2+'</div></div>'+
+    '<div style="font-size:22px;color:#c3cadb">›</div>';
+  if(r.status!=='active')  // 已完成的卡跟从前一样
+    return '<div class="card task" data-open="'+r.id+'">'+inner+'</div>';
+  // v3.6：右边一竖条，跟卡片一样高；两块各管各的点击，互不串
+  var on=!!r.pauseStart;
+  return '<div class="card tk2">'+
+    '<div class="tkmain" data-open="'+r.id+'">'+inner+'</div>'+
+    '<button type="button" class="pbar'+(on?' on':'')+'" data-pause="'+r.id+'" aria-label="'+(on?'开始 Resume':'暂停 Pause')+'">'+
+      '<span class="pi">'+(on?'▶':'⏸')+'</span><span class="pz">'+(on?'开始':'暂停')+'</span><span class="pe">'+(on?'Resume':'Pause')+'</span>'+
+    '</button></div>';
+}
+/* 暂停⇄开始 切换（暂停需填原因） */
+function togglePause(id){
+  getRec(id).then(function(r){
+    if(!r||r.status!=='active')return;
+    if(!r.pauseStart){openPauseSheet(id);return}
+    var now=Date.now();
+    r.pausedMs=(r.pausedMs||0)+(now-r.pauseStart);
+    r.pauseStart=null;
+    if(r.pauses&&r.pauses.length&&!r.pauses[r.pauses.length-1].end)r.pauses[r.pauses.length-1].end=now;
+    putRec(r).then(function(){toast('▶ 已继续计时 Resumed');refreshHome();if($('#scrDetail').classList.contains('on'))openDetail(id)});
+  });
+}
+function pauseReasons(r){
+  return (r.pauses||[]).map(function(p){return p.reason.split(' ')[0]}).join('、');
+}
+var thumbCache={};
+function thumbURL(rid){
+  if(thumbCache[rid])return Promise.resolve(thumbCache[rid]);
+  return photosOf(rid).then(function(ps){
+    if(!ps.length)return null;
+    var card=ps.filter(function(p){return p.kind==='card'})[0];
+    var pick=card||ps.sort(function(a,b){return (a.kind===b.kind)?(a.idx-b.idx):(a.kind==='before'?-1:1)})[0];
+    var u=URL.createObjectURL(pick.blob);thumbCache[rid]=u;return u;
+  });
+}
+function refreshHome(){
+  var p=profile();if(!p)return;
+  $('#hdUser').innerHTML=esc(p.name)+'<br>'+esc(p.dept.split(' ')[0]);
+  $('#btnNew').innerHTML='＋ 新任务（'+T().newSub+'）<small>New Task</small>';
+  allRecs().then(function(rs){
+    var today=fmtDate(Date.now());
+    var act=rs.filter(function(r){return r.status==='active'}).sort(function(a,b){return b.enterTime-a.enterTime});
+    var done=rs.filter(function(r){return r.status==='done'&&r.date===today}).sort(function(a,b){return b.doneTime-a.doneTime});
+    var h1=act.length?'<h3 class="sec">进行中 Working（'+act.length+'）</h3>':'';
+    var h2='<h3 class="sec">今日已完成 Done Today（'+done.length+'）</h3>';
+    Promise.all(act.concat(done).map(function(r){return thumbURL(r.id)})).then(function(ths){
+      var i=0,html1=h1,html2=h2;
+      act.forEach(function(r){html1+=recCard(r,ths[i++])});
+      done.forEach(function(r){html2+=recCard(r,ths[i++])});
+      if(!done.length)html2+='<div class="empty">今天还没有完成的房间<br>No rooms finished today yet</div>';
+      $('#secActive').innerHTML=html1;
+      $('#secToday').innerHTML=html2;
+      $('#secPack').innerHTML=done.length?('<div style="height:6px"></div><button class="btn grn" id="btnPack" style="padding:17px;font-size:18px">✅ 今日工作完毕 · 打包（'+done.length+'间）<small>Finish Today &amp; Pack ZIP</small></button>'+
+        '<p class="note" style="margin-top:8px;text-align:center">打包后请发送给部门主管（微信/邮件均可）<br>Send the ZIP to your supervisor</p>'):'';
+      var bp=$('#btnPack');if(bp)bp.addEventListener('click',function(){packDay(fmtDate(Date.now()))});
+    });
+  });
+}
+$('#mainWrap').addEventListener('click',openFromList);
+$('#histWrap').addEventListener('click',openFromList);
+function openFromList(e){
+  if(e.target.closest('#btnPack'))return;
+  var pb=e.target.closest('[data-pause]');
+  if(pb){togglePause(pb.dataset.pause);return}
+  var pd=e.target.closest('[data-packday]');
+  if(pd){packDay(pd.dataset.packday);return}
+  var c=e.target.closest('[data-open]');if(c)openDetail(c.dataset.open);
+}
+
+/* ================= 新任务流程 ================= */
+var camCtx=null;
+$('#btnNew').addEventListener('click',function(){
+  var t=T();
+  $('#nrRoomLbl').innerHTML='<b>'+t.room+'</b>（必填 required）';
+  $('#inpRoom').placeholder=t.roomPh;
+  $('#inpRoom').value='';$('#inpNote').value='';
+  $('#inpEnter').value=fmtTime(Date.now());
+  show('scrNew');
+  setTimeout(function(){$('#inpRoom').focus()},150);
+});
+$('#btnStartCam').addEventListener('click',function(){
+  var room=($('#inpRoom').value||'').trim();
+  if(!room){toast('请先填写房间号 Please enter Room No.');return}
+  if(!$('#inpEnter').value){toast('请填写进入时间 Please set start time');return}
+  allRecs().then(function(rs){
+    var dup=rs.some(function(r){return r.status==='active'&&r.room===room});
+    if(dup&&!confirm('「'+room+'」已有进行中的任务，仍要新建吗？\nRoom already in progress. Create anyway?'))return;
+    camCtx={room:room,note:($('#inpNote').value||'').trim(),enterHM:$('#inpEnter').value,kind:'before',blobs:[]};
+    openCamScreen();
+    shoot();
+  });
+});
+function openCamScreen(){
+  $('#camTitle').innerHTML=(camCtx.kind==='before'?('拍「'+T().before+'」— '):'拍「完工」— ')+esc(camCtx.room)+' <small>'+(camCtx.kind==='before'?'BEFORE':'AFTER')+'</small>';
+  renderCamThumbs();
+  show('scrCam');
+}
+function renderCamThumbs(){
+  var h='';
+  camCtx.blobs.forEach(function(b){h+='<div class="cell"><img src="'+URL.createObjectURL(b)+'"></div>'});
+  if(camCtx.blobs.length<9)h+='<div class="add" id="thAdd"><span>＋</span></div>';
+  $('#camThumbs').innerHTML=h;
+  var a=$('#thAdd');if(a)a.addEventListener('click',shoot);
+  $('#btnCamDone').disabled=!camCtx.blobs.length;
+  $('#btnCamDone').textContent=camCtx.kind==='before'?'✓ 开始打扫 Start':'✓ 完成 Done';
+  var full=camCtx.blobs.length>=9;
+  $('#btnShoot').style.display=full?'none':'block';
+}
+function shoot(){
+  var p=profile();
+  takePhoto().then(function(file){
+    if(!file)return;
+    toast('处理照片中… Processing…',1000);
+    var now=Date.now();
+    var mark=[camCtx.room+'  '+(camCtx.kind==='before'?(T().before+' BEFORE'):'完工 AFTER'),p.dept.split(' ')[0]+' '+p.name+'  '+fmtFull(now)];
+    return compressWithMark(file,mark).then(function(blob){
+      camCtx.blobs.push(blob);
+      renderCamThumbs();
+    });
+  }).catch(function(e){toast('照片处理失败：'+e.message)});
+}
+$('#btnShoot').addEventListener('click',shoot);
+$('#btnCamDone').addEventListener('click',function(){
+  if(!camCtx||!camCtx.blobs.length)return;
+  var p=profile();
+  if(camCtx.kind==='before'){
+    var today=fmtDate(Date.now());
+    var rec={id:uid(),room:camCtx.room,note:camCtx.note,dept:p.dept,staffName:p.name,staffId:p.id||'',
+      enterTime:timeToTs(today,camCtx.enterHM),doneTime:0,date:today,status:'active',packed:0};
+    var items=camCtx.blobs.map(function(b,i){return {key:rec.id+'_before_'+(i+1),rid:rec.id,kind:'before',idx:i+1,blob:b}});
+    var keys=items.map(function(o){return o.key});
+    putPhotoSet(items).then(function(){
+      /* 记录也写不进去，就把刚存的照片删掉，一张不留 */
+      return putRec(rec).catch(function(e){return delPhotoKeys(keys).then(function(){throw e})});
+    }).then(function(){
+      toast('已开始 · 进入时间 '+camCtx.enterHM+'<br>Started at '+camCtx.enterHM);
+      camCtx=null;stack=['scrMain'];show('scrMain',false);refreshHome();
+    },function(e){saveFail(e)});
+  }else{
+    var rid=camCtx.rid, doneHM=camCtx.doneHM;
+    getRec(rid).then(function(rec){
+      if(!rec)return;
+      rec.doneTime=timeToTs(rec.date,doneHM);
+      if(rec.doneTime<rec.enterTime)rec.doneTime=rec.enterTime;
+      rec.status='done';
+      var items=camCtx.blobs.map(function(b,i){return {key:rid+'_after_'+(i+1),rid:rid,kind:'after',idx:i+1,blob:b}});
+      var keys=items.map(function(o){return o.key});
+      busy('正在生成报备卡…<br>Generating report card…');
+      putPhotoSet(items).then(function(){
+        /* 存不上就回到「进行中」的样子：完工照片删干净、记录不改成已完成，员工可以再试一次 */
+        return putRec(rec).catch(function(e){return delPhotoKeys(keys).then(function(){throw e})});
+      }).then(function(){
+        return genCardFor(rec).then(function(cardBlob){
+          busy(false);
+          delete thumbCache[rid];
+          camCtx=null;
+          showCard(rec,cardBlob,true);
+          refreshHome();
+        },function(e){busy(false);refreshHome();toast(isFullErr(e)?MSG_FULL:('生成失败：'+e.message),4200)});
+      },function(e){busy(false);saveFail(e)});
+    });
+  }
+});
+
+/* ================= 补录导入（独立入口，一页式） ================= */
+var retroCtx=null;
+$('#btnRetro').addEventListener('click',function(){
+  var t=T();
+  $('#rtRoomLbl').innerHTML='<b>'+t.room+'</b>（必填 required）';
+  $('#rtRoom').placeholder=t.roomPh;
+  retroCtx={bef:[],aft:[]};
+  $('#rtBefHd').innerHTML=T().before+'照片 BEFORE（<span id="rtBefN">0</span>张）';
+  $('#rtBefBtn').innerHTML='🖼 导入「'+T().before+'」照片 <small>Import BEFORE photos</small>';
+  var today=fmtDate(Date.now());
+  var rd=$('#rtDate');
+  rd.value=today;rd.max=today;
+  rd.min=fmtDate(Date.now()-29*86400000);
+  $('#rtRoom').value='';$('#rtEnter').value='';$('#rtDone').value='';$('#rtNote').value='';
+  renderRetro();
+  show('scrRetro');
+});
+function renderRetro(){
+  function grid(list,el,nEl){
+    var h='';list.forEach(function(b){h+='<div class="cell"><img src="'+URL.createObjectURL(b)+'"></div>'});
+    $(el).innerHTML=h;$(nEl).textContent=list.length;
+  }
+  grid(retroCtx.bef,'#rtBefThumbs','#rtBefN');
+  grid(retroCtx.aft,'#rtAftThumbs','#rtAftN');
+}
+function retroImport(kind){
+  var p=profile();
+  var room=($('#rtRoom').value||'').trim();
+  if(!room){toast('请先填写房间号，水印需要用<br>Enter Room No. first');return}
+  var list=kind==='before'?retroCtx.bef:retroCtx.aft;
+  var kindCN=kind==='before'?T().before:'完工', kindEN=kind==='before'?'BEFORE':'AFTER';
+  pickPhotos().then(function(files){
+    if(!files||!files.length)return;
+    var slots=9-list.length;
+    if(files.length>slots){toast('每类最多9张，多出的没有导入<br>Max 9 per type');files=files.slice(0,slots)}
+    busy('正在导入 '+files.length+' 张「'+kindCN+'」…<br>Importing '+kindEN+'…');
+    var chain=Promise.resolve(),skipped=0;
+    files.forEach(function(f){
+      chain=chain.then(function(){
+        var mark=[room+'  '+kindCN+' '+kindEN+' ·导入 IMPORTED',p.dept.split(' ')[0]+' '+p.name+'  导入于 '+fmtFull(Date.now())];
+        /* 读不出来的照片以前是悄悄丢掉的（人选了 5 张只进来 4 张还不知道），现在要报数 */
+        return compressWithMark(f,mark).then(function(blob){list.push(blob)},function(){skipped++});
+      });
+    });
+    chain.then(function(){busy(false);renderRetro();
+      if(skipped)toast('有 '+skipped+' 张照片读不出来，没有导入<br>'+skipped+' photo(s) could not be read — not imported',4200)})
+    .catch(function(e){busy(false);toast('导入失败 Import failed：'+e.message)});
+  });
+}
+$('#rtBefBtn').addEventListener('click',function(){retroImport('before')});
+$('#rtAftBtn').addEventListener('click',function(){retroImport('after')});
+$('#rtSave').addEventListener('click',function(){
+  var p=profile();
+  var date=$('#rtDate').value, room=($('#rtRoom').value||'').trim();
+  var eHM=$('#rtEnter').value, dHM=$('#rtDone').value;
+  if(!date){toast('请选择日期 Please pick a date');return}
+  if(!room){toast('请填写房间号 Please enter Room No.');return}
+  if(!eHM||!dHM){toast('请填写进入时间和完成时间<br>Please enter start & finish times');return}
+  var eT=timeToTs(date,eHM), dT=timeToTs(date,dHM);
+  if(dT<eT){toast('完成时间不能早于进入时间<br>Finish time cannot be earlier than start');return}
+  if(!retroCtx.bef.length){toast('请导入「打扫前」照片 Import BEFORE photos');return}
+  if(!retroCtx.aft.length){toast('请导入「完工」照片 Import AFTER photos');return}
+  var rec={id:uid(),room:room,note:($('#rtNote').value||'').trim(),dept:p.dept,staffName:p.name,staffId:p.id||'',
+    enterTime:eT,doneTime:dT,date:date,status:'done',packed:0};
+  busy('正在生成报备卡…<br>Generating report card…');
+  var items=retroCtx.bef.map(function(b,i){return {key:rec.id+'_before_'+(i+1),rid:rec.id,kind:'before',idx:i+1,blob:b}})
+    .concat(retroCtx.aft.map(function(b,i){return {key:rec.id+'_after_'+(i+1),rid:rec.id,kind:'after',idx:i+1,blob:b}}));
+  var keys=items.map(function(o){return o.key});
+  putPhotoSet(items).then(function(){
+    return putRec(rec).catch(function(e){return delPhotoKeys(keys).then(function(){throw e})});
+  }).then(function(){
+    return genCardFor(rec).then(function(cardBlob){
+      busy(false);retroCtx=null;
+      showCard(rec,cardBlob,true);
+      refreshHome();
+      if(date!==fmtDate(Date.now()))toast('✅ 已补录到 '+date+'。到「历史」页可把那一天重新打包发给主管<br>Saved. Re-pack that day from History',4500);
+    },function(e){busy(false);refreshHome();toast(isFullErr(e)?MSG_FULL:('生成失败：'+e.message),4200)});
+  },function(e){busy(false);saveFail(e)});
+});
+
+/* ================= 完工流程 ================= */
+var finishCtx=null;
+function startFinish(rec){
+  if(rec.pauseStart){ /* 完工前自动结束暂停 */
+    rec.pausedMs=(rec.pausedMs||0)+(Date.now()-rec.pauseStart);
+    rec.pauseStart=null;
+    putRec(rec);
+  }
+  finishCtx=rec;
+  $('#fnTitle').innerHTML=esc(rec.room)+' 完工 <small>Finish Room</small>';
+  $('#inpDone').value=fmtTime(Date.now());
+  show('scrFinish');
+}
+$('#btnFinishCam').addEventListener('click',function(){
+  if(!finishCtx)return;
+  if(!$('#inpDone').value){toast('请填写完成时间 Please set finish time');return}
+  camCtx={rid:finishCtx.id,room:finishCtx.room,kind:'after',blobs:[],doneHM:$('#inpDone').value};
+  openCamScreen();
+  shoot();
+});
+
+/* ================= 报备卡预览 ================= */
+var curCardRec=null;
+var curCardShare=null;   /* 打开这一页时就把要发的那张图备好（见下面 btnCardShare） */
+function showCard(rec,cardBlob,fresh){
+  curCardRec=rec;
+  curCardShare={blob:cardBlob,fn:'报备卡_'+rec.room+'_'+rec.date+'.jpg'};
+  $('#cdTitle').innerHTML=esc(rec.room)+' 报备卡 <small>Report Card</small>';
+  $('#cardImg').src=URL.createObjectURL(cardBlob);
+  if(fresh){stack=['scrMain'];show('scrMain',false)}
+  show('scrCard');
+  if(fresh)toast('✅ '+rec.room+' 已完成，报备卡已生成<br>Room done, card generated');
+}
+$('#btnCardBack').addEventListener('click',goBack);
+/* 点「分享」要马上弹出苹果的选单：苹果规定点按钮和弹选单之间不许先去读数据库（读完了
+   「手指刚按过」就过期了，选单弹不出来）。所以图片在打开这一页时就备好（showCard 里），
+   这里只管直接发。 */
+$('#btnCardShare').addEventListener('click',function(){
+  if(!curCardShare){toast('报备卡还没准备好，请退出这一页重进<br>Card not ready, please reopen this page',3200);return}
+  shareBlob(curCardShare.blob,curCardShare.fn,'image/jpeg');
+});
+
+/* ---- 发送三件套：做文件、问能不能发、真的去发 ---- */
+function fileOf(blob,filename,mime){
+  try{return new File([blob],filename,{type:mime})}catch(e){return null}
+}
+function canShareFiles(files){
+  if(!navigator.share||!navigator.canShare||!files.length)return false;
+  try{return !!navigator.canShare({files:files})}catch(e){return false}
+}
+/* 真的去弹选单。结果分三种：'ok' 发出去了 / 'cancel' 人自己按了取消 / 'fail' 发不出去 */
+function shareFiles(files,cb){
+  try{
+    navigator.share({files:files}).then(function(){if(cb)cb('ok')},function(e){
+      if(e&&e.name==='AbortError'){if(cb)cb('cancel');return}
+      if(cb)cb('fail',e);
+    });
+  }catch(e){if(cb)cb('fail',e)}
+}
+function failMsg(e){
+  return '❌ 没发出去：'+esc(e&&e.message?e.message:'这台手机不支持直接发送')+
+         '<br>Could not send — '+esc(e&&e.message?e.message:'sharing not supported here');
+}
+/* 发一个文件。发不出去必须让人知道：
+   人自己取消 → 不出声；别的失败 → 中英提示，有退路就走退路（onFail），没有就存成文件。 */
+function shareBlob(blob,filename,mime,onFail){
+  if(window.PVH&&PVH.shareFile){
+    blobToB64(blob).then(function(b64){PVH.shareFile(b64,filename,mime)});
+    return;
+  }
+  var f=fileOf(blob,filename,mime);
+  if(f&&canShareFiles([f])){
+    shareFiles([f],function(how,e){
+      if(how==='ok'||how==='cancel')return;    /* 发出去了不打扰；人自己取消不出声 */
+      shareFailed(e,onFail,blob,filename);
+    });
+    return;
+  }
+  shareFailed(null,onFail,blob,filename);      /* 这台手机根本没有「发文件」 */
+}
+function shareFailed(e,onFail,blob,filename){
+  if(onFail){toast(failMsg(e)+'<br>请照下面的退路做 Use the backup below',4600);onFail();return}
+  /* 没有退路可走（例如报备卡单张分享）：退回存文件，并把原因说清楚，不许悄悄吞掉 */
+  try{
+    var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;
+    document.body.appendChild(a);a.click();a.remove();
+    toast(failMsg(e)+'<br>已改成存到下载 Saved to downloads instead',4600);
+  }catch(err){toast(failMsg(e),4600)}
+}
+
+/* ================= 按天打包（今日 / 历史任意一天） ================= */
+function packDay(date){
+  var p=profile();
+  var isToday=date===fmtDate(Date.now());
+  allRecs().then(function(rs){
+    var act=rs.filter(function(r){return r.status==='active'});
+    var done=rs.filter(function(r){return r.status==='done'&&r.date===date}).sort(function(a,b){return a.enterTime-b.enterTime});
+    if(!done.length){toast(date+' 没有完成的记录 No finished rooms');return}
+    var msg='确认打包 '+date+' 的 '+done.length+' 间房记录？\nPack '+done.length+' room(s) of '+date+'?';
+    if(isToday&&act.length)msg='注意：还有 '+act.length+' 个进行中未完工的任务不会打包！\n'+msg;
+    if(!confirm(msg))return;
+    busy('正在打包 '+done.length+' 间房…<br>Packing…');
+    var zip=new JSZip();
+    var deptCN=p.dept.split(' ')[0];
+    var root=deptCN+'_'+p.name+'_'+date;
+    var csv='﻿日期 Date,部门 Dept,房间号 Room,姓名 Name,工号 ID,进入时间 Start,完成时间 Finish,用时(分) Mins,前照片数 Before,后照片数 After,备注 Note\n';
+    /* 发不出压缩包时的退路要用当天每一间的报备卡大图。打包的时候顺手留一份，
+       这样点「发送」时不用再去读数据库（苹果不许点了再读，选单会弹不出来）。 */
+    var dayCards=[];
+    var chain=Promise.resolve();
+    done.forEach(function(r){
+      chain=chain.then(function(){
+        return photosOf(r.id).then(function(ps){
+          var card=ps.filter(function(x){return x.kind==='card'})[0];
+          var bef=ps.filter(function(x){return x.kind==='before'}).sort(function(a,b){return a.idx-b.idx});
+          var aft=ps.filter(function(x){return x.kind==='after'}).sort(function(a,b){return a.idx-b.idx});
+          var ensureCard=card?Promise.resolve(card.blob):genCardFor(r).catch(function(){return null});
+          return ensureCard.then(function(cb){
+            var rm=r.room.replace(/[\/\\:*?"<>|]/g,'_');
+            if(cb)zip.file(root+'/报备卡 ReportCards/'+rm+'_报备卡.jpg',cb);
+            if(cb)dayCards.push({room:r.room,file:rm+'_报备卡.jpg',blob:cb});
+            bef.forEach(function(x){zip.file(root+'/原始照片 Photos/'+rm+'_前before'+x.idx+'.jpg',x.blob)});
+            aft.forEach(function(x){zip.file(root+'/原始照片 Photos/'+rm+'_后after'+x.idx+'.jpg',x.blob)});
+            var noteCsv=(r.note||'')+((r.pausedMs||0)>=60000?('［暂停'+Math.round(r.pausedMs/60000)+'分钟已扣除：'+pauseReasons(r)+'］'):'');
+            csv+=[r.date,deptCN,'"'+r.room.replace(/"/g,'""')+'"','"'+r.staffName+'"',r.staffId||'',fmtTime(r.enterTime),fmtTime(r.doneTime),workedMins(r),bef.length,aft.length,'"'+noteCsv.replace(/"/g,'""')+'"'].join(',')+'\n';
+          });
+        });
+      });
+    });
+    chain.then(function(){
+      zip.file(root+'/记录表 Summary.csv',csv);
+      return zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:6}});
+    }).then(function(blob){
+      busy(false);
+      /* 标记已打包 */
+      done.forEach(function(r){r.packed=1;putRec(r)});
+      setTimeout(function(){refreshHome();if($('#scrHist').classList.contains('on'))renderHist()},600);
+      offerSend(blob,root+'.zip',done.length,dayCards);
+    }).catch(function(e){busy(false);toast('打包失败 Pack failed：'+e.message)});
+  });
+}
+
+/* ================= 打包后发送（一个按钮：微信 / 隔空投送 / 邮件） =================
+   CARSON 拍板：只留一个发送按钮，蓝牙去掉。
+   老 iPhone（iOS 15 以下）没有「发文件」这回事，发不了压缩包，所以要有退路：
+   把当天每一间的报备卡大图列出来，让人长按存到相册，再自己从微信发。 */
+var sendCtx=null;
+
+/* 系统大版本号；认不出来给 0。
+   只从 UA 的 Version/xx 读 —— iOS 26 起 UA 里的系统号（OS 18_x）是冻结的假数字，一个字都不许信
+   （跟引导页同一条规矩，tests\guard 和 test_ph03 都钉着）。
+   读不出来就给 0：不当成老系统，改由下面 canShare 问手机本人，那才是真凭据。 */
+function iosMajor(){
+  var m=(navigator.userAgent||'').match(/Version\/(\d+)/);
+  return m?parseInt(m[1],10):0;
+}
+/* 当天的报备卡大图做成可发送的文件 */
+function cardFiles(cards){
+  var out=[],i,f;
+  for(i=0;i<cards.length;i++){
+    f=fileOf(cards[i].blob,cards[i].file||('报备卡_'+cards[i].room+'.jpg'),'image/jpeg');
+    if(f)out.push(f);
+  }
+  return out;
+}
+/* 这台手机发得了什么：
+   'zip'  压缩包能直接发
+   'imgs' 压缩包不行、报备卡图片行 → 点发送就直接弹选单发那几张图
+   'no'   都不行（iOS 15 以下就是这种）→ 弹层里直接给长按存相册的退路 */
+function sendWay(blob,filename,cards){
+  if(window.PVH&&PVH.shareFile)return 'zip';
+  var v=iosMajor();
+  if(v&&v<15)return 'no';
+  var zf=fileOf(blob,filename,'application/zip');
+  if(zf&&canShareFiles([zf]))return 'zip';
+  var fs=cardFiles(cards);
+  if(fs.length&&canShareFiles(fs))return 'imgs';
+  return 'no';
+}
+function offerSend(blob,filename,count,cards){
+  cards=cards||[];
+  sendCtx={blob:blob,fn:filename,cards:cards,way:sendWay(blob,filename,cards)};
+  $('#sdTitle').textContent='📦 已打包 '+count+' 间 Packed';
+  $('#sdSub').innerHTML=esc(filename);
+  if(sendCtx.way==='no')showSendFallback();else showSendBtn();
+  $('#sendDlg').style.display='flex';
+}
+function showSendBtn(){$('#sdMain').style.display='block';$('#sdFall').style.display='none'}
+/* 退路：这台手机发不了压缩包 → 报备卡大图一张张列出来，能滚动，长按能存相册 */
+function showSendFallback(){
+  var c=sendCtx?sendCtx.cards:[],box=$('#sdCards'),i,t,im;
+  $('#sdFallTip').innerHTML='这台手机系统旧，不能直接发压缩包。请长按下面的报备卡图片 → 存到相册，再从微信发'+
+    '<br>Long-press each card → Save → send in WeChat';
+  box.innerHTML='';
+  if(!c.length){
+    box.innerHTML='<p class="note" style="text-align:center">今天没有报备卡 No report cards today</p>';
+  }
+  for(i=0;i<c.length;i++){
+    t=document.createElement('p');
+    t.className='note';t.style.margin='12px 0 5px';t.style.fontWeight='600';
+    t.textContent=(i+1)+'. '+c[i].room;
+    im=document.createElement('img');
+    im.className='cardimg';im.src=URL.createObjectURL(c[i].blob);
+    im.setAttribute('alt','报备卡 Report card '+c[i].room);
+    box.appendChild(t);box.appendChild(im);
+  }
+  $('#sdMain').style.display='none';
+  $('#sdFall').style.display='block';
+}
+$('#sdClose').addEventListener('click',function(){$('#sendDlg').style.display='none'});
+$('#sdShare').addEventListener('click',function(){
+  if(!sendCtx)return;
+  if(window.PVH&&PVH.shareFile){
+    blobToB64(sendCtx.blob).then(function(b64){PVH.shareFile(b64,sendCtx.fn,'application/zip')});
+    $('#sendDlg').style.display='none';return;
+  }
+  /* 这里一步数据库都不读：要发的东西打包时就备好了，点下去立刻弹选单 */
+  var files=(sendCtx.way==='imgs')?cardFiles(sendCtx.cards)
+                                  :[fileOf(sendCtx.blob,sendCtx.fn,'application/zip')];
+  files=files.filter(function(x){return !!x});
+  if(!files.length){showSendFallback();return}
+  shareFiles(files,function(how,e){
+    if(how==='ok'){$('#sendDlg').style.display='none';return}   /* 发出去了，关掉弹层 */
+    if(how==='cancel')return;                                   /* 人自己取消：不出声，留在弹层 */
+    toast(failMsg(e)+'<br>请照下面的退路做 Use the backup below',4600);
+    showSendFallback();                                         /* 发不出去 → 走退路 */
+  });
+});
+/* ================= 详情 ================= */
+function openDetail(id){
+  getRec(id).then(function(r){
+    if(!r)return;
+    $('#dtTitle').innerHTML=esc(r.room)+' <small>'+r.date+'</small>';
+    photosOf(id).then(function(ps){
+      ps.sort(function(a,b){return a.idx-b.idx});
+      var bef=ps.filter(function(p){return p.kind==='before'}),aft=ps.filter(function(p){return p.kind==='after'});
+      var card=ps.filter(function(p){return p.kind==='card'})[0];
+      function grid(list,cap){
+        if(!list.length)return '<div class="empty" style="padding:12px">尚未拍摄 Not taken yet</div>';
+        return '<div class="thumbs">'+list.map(function(p,i){
+          return '<div class="cell"><img src="'+URL.createObjectURL(p.blob)+'" data-view="'+cap+' '+(i+1)+'"></div>';
+        }).join('')+'</div>';
+      }
+      var info='<div class="card">'+
+        '<div class="kv"><span class="k">状态 Status</span><span>'+badgeOf(r)+'</span></div>'+
+        '<div class="kv"><span class="k">员工 Staff</span><span>'+esc(r.dept)+' · '+esc(r.staffName)+'</span></div>'+
+        '<div class="kv"><span class="k">进入 Start</span><span>'+fmtFull(r.enterTime)+'</span></div>'+
+        (r.doneTime?'<div class="kv"><span class="k">完工 Finish</span><span>'+fmtFull(r.doneTime)+'</span></div>'+
+        '<div class="kv"><span class="k">用时 Duration</span><span>'+workedMins(r)+' 分钟 min'+((r.pausedMs||0)>=60000?'（含暂停'+Math.round(r.pausedMs/60000)+'分已扣除）':'')+'</span></div>':'')+
+        (r.note?'<div class="kv"><span class="k">备注 Note</span><span>'+esc(r.note)+'</span></div>':'')+
+        ((r.pauses&&r.pauses.length)?('<div class="kv"><span class="k">暂停记录 Pauses</span><span style="text-align:right">'+r.pauses.map(function(p){
+          var d=p.end?Math.round((p.end-p.start)/60000):Math.round((Date.now()-p.start)/60000);
+          return esc(p.reason.split(' ')[0])+' '+d+'分'+(p.end?'':'（进行中）');
+        }).join('<br>')+'</span></div>'):'')+
+        '</div>';
+      var acts='';
+      if(r.status==='active'){
+        acts+='<button class="btn '+(r.pauseStart?'grn':'gry')+'" id="dtPause" style="margin-bottom:10px">'+(r.pauseStart?'▶ 开始（继续计时）Resume':'⏸ 暂停（临时去做别的事）Pause')+'</button>';
+        acts+='<button class="btn org" id="dtFinish" style="padding:17px;font-size:18px">✅ 完工 · 拍完工照片 <small>Finish this room</small></button><div style="height:10px"></div>';
+      }else if(card){
+        acts+='<h3 class="sec">报备卡 Report Card</h3><img class="cardimg" id="dtCard" src="'+URL.createObjectURL(card.blob)+'">'+
+          '<div style="height:10px"></div><div class="row"><button class="btn sm" id="dtShareCard">📤 分享报备卡 Share</button>'+
+          '<button class="btn sm gry" id="dtEdit">✏️ 修改 Edit</button></div><div style="height:10px"></div>';
+      }
+      acts+='<button class="btn gry" id="dtDel">删除本条记录 Delete</button>';
+      $('#dtWrap').innerHTML=info+
+        '<h3 class="sec">'+(isHKDept(r.dept)?'打扫前':'工作前')+' Before（'+bef.length+'）</h3>'+grid(bef,(isHKDept(r.dept)?'打扫前':'工作前')+' Before')+
+        '<h3 class="sec">完工 After（'+aft.length+'）</h3>'+grid(aft,'完工 After')+acts;
+      $('#dtWrap').querySelectorAll('img[data-view]').forEach(function(im){
+        im.addEventListener('click',function(){viewImg(im.src,r.room+' · '+im.dataset.view)});
+      });
+      var dc=$('#dtCard');if(dc)dc.addEventListener('click',function(){viewImg(dc.src,r.room+' 报备卡')});
+      var bF=$('#dtFinish');if(bF)bF.addEventListener('click',function(){startFinish(r)});
+      var bP=$('#dtPause');if(bP)bP.addEventListener('click',function(){togglePause(r.id)});
+      var bE=$('#dtEdit');if(bE)bE.addEventListener('click',function(){openEdit(r)});
+      var bS=$('#dtShareCard');if(bS)bS.addEventListener('click',function(){
+        shareBlob(card.blob,'报备卡_'+r.room+'_'+r.date+'.jpg','image/jpeg');
+      });
+      $('#dtDel').addEventListener('click',function(){
+        if(!confirm('删除「'+r.room+'」这条记录和照片？删除后无法找回。\nDelete this record permanently?'))return;
+        delPhotosOf(r.id).then(function(){return delRec(r.id)}).then(function(){
+          delete thumbCache[r.id];toast('已删除 Deleted');goBack();refreshHome();
+        });
+      });
+      show('scrDetail');
+    });
+  });
+}
+
+/* ================= 修改已完成记录 ================= */
+var editCtx=null;
+function openEdit(rec){
+  $('#edRoomLbl').innerHTML='<b>'+(isHKDept(rec.dept)?'房间号 Room No.':'工作位置 Location')+'</b>';
+  editCtx=rec;
+  $('#edRoom').value=rec.room;
+  $('#edEnter').value=fmtTime(rec.enterTime);
+  $('#edDone').value=fmtTime(rec.doneTime);
+  show('scrEdit');
+}
+$('#edSave').addEventListener('click',function(){
+  if(!editCtx)return;
+  var room=($('#edRoom').value||'').trim();
+  var eHM=$('#edEnter').value,dHM=$('#edDone').value;
+  if(!room){toast('请填写房间号 Please enter Room No.');return}
+  if(!eHM||!dHM){toast('请填写进入和完成时间 Please set both times');return}
+  getRec(editCtx.id).then(function(rec){
+    if(!rec)return;
+    var eT=timeToTs(rec.date,eHM),dT=timeToTs(rec.date,dHM);
+    if(dT<eT){toast('完成时间不能早于进入时间<br>Finish cannot be earlier than start');return}
+    var wasPacked=rec.packed;
+    rec.room=room;rec.enterTime=eT;rec.doneTime=dT;rec.packed=0;
+    busy('正在重新生成报备卡…<br>Regenerating card…');
+    putRec(rec).then(function(){return genCardFor(rec)}).then(function(){
+      busy(false);
+      delete thumbCache[rec.id];
+      editCtx=null;
+      goBack(); /* 回详情 */
+      openDetail(rec.id);
+      refreshHome();
+      toast('✅ 已修改，报备卡已重新生成'+(wasPacked?'<br>该记录之前已打包过，请到历史页重新打包发送':''),wasPacked?5000:3000);
+    }).catch(function(e){busy(false);toast('保存失败 Save failed：'+e.message)});
+  });
+});
+
+/* ================= 历史 ================= */
+function renderHist(){
+  allRecs().then(function(rs){
+    rs=rs.filter(function(r){return r.status==='done'}).sort(function(a,b){return b.doneTime-a.doneTime});
+    if(!rs.length){$('#histWrap').innerHTML='<div class="empty">暂无历史记录<br>No history yet</div>';return}
+    var byDate={},order=[];
+    rs.forEach(function(r){if(!byDate[r.date]){byDate[r.date]=[];order.push(r.date)}byDate[r.date].push(r)});
+    Promise.all(rs.map(function(r){return thumbURL(r.id)})).then(function(ths){
+      var m={};rs.forEach(function(r,i){m[r.id]=ths[i]});
+      var h='<p class="note" style="margin:2px 4px 10px">补录了某天的记录后，点该日期旁的「重新打包」再发给主管。<br>After a retro entry, re-pack that day and send it again.</p>';
+      order.forEach(function(d){
+        h+='<div class="datehdr" style="display:flex;align-items:center"><span style="flex:1">'+d+'（'+byDate[d].length+'）</span>'+
+           '<button class="btn sm" data-packday="'+d+'" style="flex:none;padding:7px 14px;font-size:13px">📦 重新打包 Pack</button></div>';
+        byDate[d].forEach(function(r){h+=recCard(r,m[r.id])});
+      });
+      $('#histWrap').innerHTML=h;
+    });
+  });
+}
+
+/* ================= 设置 ================= */
+function renderSet(){
+  var p=profile()||{};
+  $('#setName').textContent=p.name||'—';
+  $('#setDept').textContent=p.dept||'—';
+  $('#setId').textContent=p.id||'—';
+  $('#setVer').textContent=APPVER+(window.PVH?'（APP）':'（网页 Web）');
+  allRecs().then(function(rs){
+    var today=fmtDate(Date.now());
+    $('#setToday').textContent=rs.filter(function(r){return r.date===today&&r.status==='done'}).length+' 间 rooms';
+  });
+}
+
+/* ================= 启动 ================= */
+probeAutoOrient();   // 开机先试一次：这台手机的系统会不会自己把照片转正（结果记下来，拍照时用）
+/* 3) 求系统长期保留我们的数据（系统空间紧的时候别先清掉照片）。
+      老系统没这个功能就跳过；要不到也照样用，不提示、不影响任何事。 */
+if(navigator.storage&&navigator.storage.persist){
+  try{navigator.storage.persist().then(function(){},function(){})}catch(e){}
+}
+/* 数据库 3 次都打不开：铺一张看得懂的提示页（中英上下对照），绝不留白屏 */
+function bootFail(e){
+  busy(false);
+  if($('#bootErr'))return;
+  var d=document.createElement('div');
+  d.id='bootErr';
+  d.setAttribute('style','position:fixed;top:0;right:0;bottom:0;left:0;z-index:99;background:#f6f7fb;'+
+    'display:flex;align-items:center;justify-content:center;padding:24px;text-align:center');
+  d.innerHTML='<div><p style="font-size:21px;font-weight:700;line-height:1.5;color:#1b2338">打不开记录，请关掉重新打开</p>'+
+    '<p style="font-size:17px;font-weight:700;line-height:1.5;color:#1b2338">Please close and reopen</p>'+
+    '<p style="font-size:13px;color:#6b7388;margin-top:16px">'+esc(e&&e.message?e.message:'')+'</p></div>';
+  document.body.appendChild(d);
+}
+/* ================= 安装引导页（PH03） =================
+   规矩：没从桌面图标打开的，只给看引导页，软件本体一概进不去。
+   `?dev=1` 是留给自动测试的后门，页面上不写、不提。 */
+
+/* 是不是从桌面图标打开的（苹果看 navigator.standalone，新系统/安卓看 display-mode） */
+function fromHomeIcon(){
+  if(navigator.standalone===true)return true;
+  if(window.matchMedia){
+    try{
+      if(window.matchMedia('(display-mode: standalone)').matches)return true;
+      if(window.matchMedia('(display-mode: fullscreen)').matches)return true;
+    }catch(e){}
+  }
+  return false;
+}
+/* 自动测试后门 */
+function devBypass(){return /[?&]dev=1(?:&|$)/.test(location.search||'')}
+
+/* 认手机和浏览器：ios27=iOS 27 及以上的 Safari（••• 换成「标签页」，共享挪到网址栏左边），
+   new=iOS 26 的 Safari，old=iOS 26 以下的 Safari，
+   unknown=苹果机但认不准，wechat=微信里打开，other=苹果机上别的浏览器，notapple=不是苹果手机 */
+function guideMode(){
+  var ua=navigator.userAgent||'';
+  /* iPad 开「电脑模式」时 UA 装成 Mac，只能靠有没有触摸屏认出来：
+     iPad 上 maxTouchPoints 是 5，真 Mac 上是 0（会装 Mac 的只有 iPadOS 13 以后，那时这个值一定有） */
+  var touch=(navigator.maxTouchPoints||0)>1;
+  var isPhone=/iPhone|iPod/.test(ua);
+  var isPad=/iPad/.test(ua)||(/Macintosh/.test(ua)&&touch);
+  if(/Android|HarmonyOS|Windows Phone/i.test(ua)||(!isPhone&&!isPad))return 'notapple';
+  if(/MicroMessenger/i.test(ua))return 'wechat';
+  if(/CriOS|FxiOS|EdgiOS|EdgA|OPiOS|OPT\/|YaBrowser|DuckDuckGo|QQ|UCBrowser|Quark|Baidu|mercury/i.test(ua))return 'other';
+  /* iOS 26 起 UA 里的系统号（OS 18_x）是冻结的假数字，只能看 Version/xx */
+  var m=ua.match(/Version\/(\d+)/);
+  if(!m)return 'unknown';
+  var v=parseInt(m[1],10);
+  if(v>=27)return 'ios27';
+  return v>=26?'new':'old';
+}
+
+/* 分享图标：一个方框加一支向上的箭头（老系统屏幕最下面中间那个） */
+var GSHARE='<svg class="gsvg" width="23" height="23" viewBox="0 0 24 24" aria-hidden="true">'+
+  '<path d="M12 3.2 L12 15" fill="none" stroke="#2d5cad" stroke-width="2" stroke-linecap="round"></path>'+
+  '<path d="M8.2 7 L12 3.2 L15.8 7" fill="none" stroke="#2d5cad" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>'+
+  '<path d="M7.6 10 L5 10 L5 20.8 L19 20.8 L19 10 L16.4 10" fill="none" stroke="#2d5cad" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>'+
+  '</svg>';
+
+var GSTEPS={
+  'new':[['点右下角 <span class="gchip">•••</span> 再点「共享」','Tap ••• then Share'],
+         ['点「添加到主屏幕」','Tap "Add to Home Screen"'],
+         ['点右上角「添加」','Tap "Add"']],
+  'old':[['点屏幕最下面中间的分享图标 '+GSHARE,'Tap the Share icon at the bottom centre'],
+         ['往下找「添加到主屏幕」','Scroll down to "Add to Home Screen"'],
+         ['点右上角「添加」','Tap "Add"']],
+  'wechat':[['点右上角「…」','Tap ••• at the top right'],
+            ['点「在 Safari 中打开」','Tap "Open in Safari"'],
+            ['照新页面做','Follow the steps on the new page']],
+  'other':[['点下面的「复制网址」','Tap "Copy web address" below'],
+           ['打开 Safari，贴到网址栏','Open Safari, paste it in the address bar'],
+           ['照新页面做','Follow the steps on the new page']],
+  'ios27':[['点屏幕最下面中间的分享图标 '+GSHARE,'Tap the Share icon at the bottom centre'],
+           ['往下找「添加到主屏幕」','Scroll down to "Add to Home Screen"'],
+           ['打开「作为网页 App 打开」，点「添加」','Turn on "Open as Web App", then tap "Add"']]
+};
+
+function showGuide(){
+  var mode=guideMode();
+  window.GUIDE_MODE=mode;
+  var g=$('#guide'),steps=GSTEPS[mode==='unknown'?'old':mode]||null,h='',i;
+  if(steps){
+    for(i=0;i<steps.length;i++){
+      h+='<div class="gstep"><div class="gnum">'+(i+1)+'</div><div class="gtx">'+
+         '<div class="gzh">'+steps[i][0]+'</div><div class="gen">'+steps[i][1]+'</div></div></div>';
+    }
+  }
+  $('#gSteps').innerHTML=h;
+
+  if(mode==='wechat'){
+    $('#gWarn').innerHTML='<div class="gwarn">微信里装不了，必须到 Safari 里装。'+
+      '<em>You cannot install it inside WeChat — open it in Safari first.</em></div>';
+  }else if(mode==='other'){
+    $('#gWarn').innerHTML='<div class="gwarn">这个浏览器装不了，请用 Safari 打开。'+
+      '<em>This browser cannot install it — please open the page in Safari.</em></div>';
+  }else if(mode==='notapple'){
+    $('#gWarn').innerHTML='<div class="gwarn">这是苹果手机用的，安卓手机请用安卓版。'+
+      '<em>For iPhone only — please use the Android version on Android phones.</em></div>';
+    $('#gSub').textContent='For iPhone only';
+  }
+
+  /* 苹果机上别的浏览器：给一个「复制网址」按钮 */
+  if(mode==='other'){
+    var plain=location.href.split('#')[0].split('?')[0];
+    $('#gExtra').innerHTML='<div class="gaddr" id="gAddr">'+esc(plain)+'</div>'+
+      '<button class="btn org" id="gCopy">复制网址 <small>Copy web address</small></button>';
+    $('#gCopy').addEventListener('click',function(){copyAddr(plain)});
+  }
+
+  /* 认不准的：按老系统那种显示，下面补一行小字写另一种 */
+  if(mode==='unknown'){
+    var n=$('#gNote');
+    n.style.display='block';
+    n.innerHTML='要是屏幕最下面没有分享图标，就点右下角的「•••」再点「共享」（iOS 26 以上是这样）。'+
+      '<br>If there is no Share icon at the bottom, tap ••• at the bottom right, then Share.';
+  }else if(mode==='ios27'){
+    var n2=$('#gNote');
+    n2.style.display='block';
+    n2.style.fontSize='17px';
+    n2.innerHTML='最下面没有分享图标的：点网址左边的三条横线，再点「共享」。'+
+      '<br>No Share icon at the bottom? Tap the three lines left of the web address, then Share.';
+    var tip=$('#gTip');
+    tip.parentNode.insertBefore(n2,tip);
+  }
+
+  /* 「点这里 ↓」：新系统指右下角，老系统指最下面中间；iOS 27 网址栏位置能自己改，不画箭头 */
+  if(mode==='new'||mode==='old'||mode==='unknown'){
+    var p=$('#gPoint');
+    p.style.display='block';
+    p.className='gpoint '+(mode==='new'?'rt':'ct');
+  }
+  g.classList.add('on');
+}
+
+/* 复制网址：新系统用剪贴板，老 Safari 退回 execCommand */
+function copyAddr(txt){
+  function done(ok){toast(ok?'网址复制好了<br>Copied':'复制不了，请手抄网址<br>Please copy it by hand')}
+  try{
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(txt).then(function(){done(true)},function(){done(fallbackCopy(txt))});
+      return;
+    }
+  }catch(e){}
+  done(fallbackCopy(txt));
+}
+function fallbackCopy(txt){
+  var ta=document.createElement('textarea'),ok=false;
+  ta.value=txt;ta.setAttribute('readonly','');
+  ta.setAttribute('style','position:fixed;top:0;left:0;width:1px;height:1px;opacity:0');
+  document.body.appendChild(ta);
+  try{
+    ta.contentEditable='true';ta.readOnly=false;
+    var r=document.createRange();r.selectNodeContents(ta);
+    var s=window.getSelection();s.removeAllRanges();s.addRange(r);
+    ta.setSelectionRange(0,txt.length);
+    ok=document.execCommand('copy');
+  }catch(e2){ok=false}
+  document.body.removeChild(ta);
+  return ok;
+}
+
+if(!fromHomeIcon()&&!devBypass()){
+  showGuide();
+}else{
+idbOpen().then(function(){
+  cleanup();
+  var hv=$('#hdVer');if(hv)hv.textContent='v'+APPVER;
+  if(!profile()){show('scrProfile',false)}
+  else{stack=['scrMain'];show('scrMain',false);refreshHome()}
+  setInterval(function(){
+    if($('#scrMain').classList.contains('on')&&profile())refreshHome();
+  },30000);
+}).catch(function(e){bootFail(e)});
+}
+
+/* 没网也能开：登记离线管家。登记不上也照样用，不弹任何提示。
+   新版本只在「下次打开」才换，绝不在拍照拍到一半时刷新页面 —— 所以这里不写 reload。 */
+if(navigator.serviceWorker&&location.protocol.indexOf('http')===0){
+  window.addEventListener('load',function(){
+    try{navigator.serviceWorker.register('sw.js').catch(function(){})}catch(e){}
+  });
+}
+</script>
+</body>
+</html>
